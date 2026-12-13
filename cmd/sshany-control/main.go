@@ -12,8 +12,11 @@ import (
 )
 
 func run(args []string) error {
+	if len(args) == 1 && args[0] == "serve" {
+		return serve(os.Stdin, os.Stdout)
+	}
 	if len(args) == 0 || args[0] != "discover_ssh_hosts" {
-		return fmt.Errorf("usage: sshany-control discover_ssh_hosts [-interface NAME] [-wait 3s]")
+		return fmt.Errorf("usage: sshany-control serve | discover_ssh_hosts [-interface NAME] [-wait 3s]")
 	}
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	iface := f.String("interface", "", "name of the receiving interface, or empty to observe all")

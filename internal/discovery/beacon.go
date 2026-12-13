@@ -36,7 +36,7 @@ type Path struct {
 	Index     int            `json:"interface_index"`
 	Local     netip.Addr     `json:"local_address"`
 	Remote    netip.AddrPort `json:"remote_address"`
-	Seen      time.Time      `json:"seen"`
+	Seen      time.Time      `json:"seen,omitzero"`
 }
 
 type Candidate struct {
