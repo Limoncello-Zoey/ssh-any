@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"net/netip"
 	"strconv"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -21,7 +22,9 @@ func multicast6(fd uintptr, group [16]byte, index int, join bool) error {
 	if join {
 		opt = windows.IPV6_JOIN_GROUP
 	}
-	return windows.SetsockoptIPv6Mreq(windows.Handle(fd), windows.IPPROTO_IPV6, opt, &windows.IPv6Mreq{Multiaddr: group, Interface: uint32(index)})
+	// x/sys/windows.SetsockoptIPv6Mreq is a stub; pass the native structure.
+	req := windows.IPv6Mreq{Multiaddr: group, Interface: uint32(index)}
+	return windows.Setsockopt(windows.Handle(fd), windows.IPPROTO_IPV6, int32(opt), (*byte)(unsafe.Pointer(&req)), int32(unsafe.Sizeof(req)))
 }
 
 func bind(fd uintptr, index int, v6 bool) error {
