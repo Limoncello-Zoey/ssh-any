@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -107,7 +108,7 @@ func execute(ctx context.Context, home string, args []string, in io.Reader, out,
 			return err
 		})
 		if err != nil {
-			_, _ = fmt.Fprintln(out, err)
+			_, _ = fmt.Fprintln(out, strings.ReplaceAll(err.Error(), "\n", "; "))
 		}
 		return 0, err
 	case "connect":

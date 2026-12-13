@@ -100,6 +100,10 @@ func TestControllerAcrossProcesses(t *testing.T) {
 		return state
 	}
 	id := newID()
+	if _, stderr, code := call("", "connect", "-link", "wired", "-wait", "1s", "-fingerprint", ssh.FingerprintSHA256(id.HostKey())); code == 0 ||
+		!strings.Contains(stderr, "on wired links") {
+		t.Fatalf("missing link diagnostic from broker startup: %d %q", code, stderr)
+	}
 	first, stopFirst := listen(id)
 	second, _ := listen(id)
 	wrong, _ := listen(newID())
