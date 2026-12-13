@@ -10,7 +10,7 @@
 - `cmd/sshany-net` 已在 Windows x64、WSL2 Linux x64 和树莓派 Linux ARM64 运行。裸线重建通过树莓派有线管理状态模拟，两端观察到断开与恢复；无配置变更，只有 Windows 有线侧有 IPv4，树莓派有线侧只有 IPv6 链路本地。真实拔插、会话重连未验收。
 - Go 工具链在本机用户目录下（`~/.local/lib/sshany-toolchain/usr/lib/go-1.26/bin`），未系统安装。临时构建与本机测试日志不得提交。
 - 两只 U 盘有 `SSH-Any-M1` 诊断预览和 `SSH-Any-M3` 探针预览，非正式发行。三平台均从介质以普通用户启动临时 Host，验证审批、探针和退出清理。树莓派另观察到有线 `UP` 但无地址。
-- Windows 原生进程可走热点访问树莓派；反向也已用树莓派 Linux 原生工具完成发现、SSH、命令和上传。WSL 路由不能替代 Windows 的热点路径。系统 SSH 共存已验证，复用系统 SSH 尚未接入。见 [网络矩阵](network-tests.md)。
+- Windows 和树莓派热点双向交接已通过；WSL 路由不能替代 Windows 原生热点路径。显式系统 SSH 兼容入口经树莓派现有 OpenSSH 实测通过，临时 Host 仅绑定回环，双指纹核对，无系统服务改动。见 [系统 SSH 验收](system-ssh-tests.md)。
 - `sshany-control discover_ssh_hosts` 的 Windows 原生真实收包已在 M4a 通过，M4b 重试时新旧接收器均为空。暂以独立手动接入验证确认，不计为自动发现闭环。见 [网络矩阵](network-tests.md)。
 - `-serve -interface NAME` 仅在选定接口 IPv4 就绪后监听和广播。树莓派 VFAT 有 `SSH-Any-M4` 预览；Windows 绑定热点接口的 SSH 确认获响应，原连接继续可用，关闭后重置停播状态。有线只有 IPv6 链路本地或无地址时独立等待，IPv6 自动发现待评估。
 - `sshany-control.exe serve` 提供持久标准输入/输出会话。WSL 驱动 Windows 原生进程→树莓派的手动配对、探针、确认已验证；拒绝错误接口、指纹和会话。Windows 原生进程不依赖 WSL 的网络路由。

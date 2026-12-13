@@ -29,6 +29,7 @@ type Selection struct {
 	Pin       string               `json:"confirmed_fingerprint"`
 	Nonce     string               `json:"nonce"`
 	Candidate *discovery.Candidate `json:"candidate,omitempty"`
+	Existing  *ExistingSSH         `json:"existing_ssh,omitempty"`
 }
 
 type Pairing struct {
@@ -37,6 +38,7 @@ type Pairing struct {
 	Path      discovery.Path `json:"path"`
 	Pin       string         `json:"host_fingerprint"`
 	Nonce     string         `json:"nonce"`
+	Existing  *ExistingSSH   `json:"existing_ssh,omitempty"`
 }
 
 const VirtualLoopback = "virtual-loopback"
@@ -59,12 +61,20 @@ func selectPath(s Selection, all []link.Interface, now time.Time) (Pairing, erro
 		return Pairing{}, fmt.Errorf("select an interface and endpoint, and independently confirm the fingerprint and run nonce")
 	}
 	remote := s.Remote.Addr()
+	if s.Existing != nil {
+		if s.Candidate != nil {
+			return Pairing{}, fmt.Errorf("system SSH compatibility requires manual pairing")
+		}
+		if err := s.Existing.validate(s.Pin, s.Remote.Port()); err != nil {
+			return Pairing{}, err
+		}
+	}
 	if s.Interface == VirtualLoopback {
 		if s.Candidate != nil || remote != loopback || (s.Local.IsValid() && s.Local != loopback) {
 			return Pairing{}, fmt.Errorf("virtual-loopback requires a manual 127.0.0.1 endpoint and does not accept a beacon")
 		}
 		p := discovery.Path{Interface: VirtualLoopback, Local: loopback, Remote: s.Remote}
-		return Pairing{true, "manual", p, s.Pin, s.Nonce}, nil
+		return Pairing{Confirmed: true, Source: "manual", Path: p, Pin: s.Pin, Nonce: s.Nonce, Existing: s.Existing}, nil
 	}
 	if remote.Zone() != "" || !(remote.IsGlobalUnicast() || remote.IsLinkLocalUnicast()) {
 		return Pairing{}, fmt.Errorf("remote endpoint must be a unicast LAN address without a zone")
@@ -116,7 +126,7 @@ func selectPath(s Selection, all []link.Interface, now time.Time) (Pairing, erro
 	if len(selected) != 1 {
 		return Pairing{}, fmt.Errorf("require exactly one current path on %q (found %d); rediscover or select the local address", s.Interface, len(selected))
 	}
-	return Pairing{true, source, selected[0], s.Pin, s.Nonce}, nil
+	return Pairing{Confirmed: true, Source: source, Path: selected[0], Pin: s.Pin, Nonce: s.Nonce, Existing: s.Existing}, nil
 }
 
 type Probe struct {
@@ -134,6 +144,8 @@ type Connection struct {
 	Local     netip.AddrPort `json:"local_endpoint"`
 	Peer      netip.AddrPort `json:"remote_endpoint"`
 	Env       Probe          `json:"env"`
+	Transport string         `json:"transport,omitempty"`
+	Bridge    netip.AddrPort `json:"bridge_endpoint,omitzero"`
 }
 
 type Session struct {
@@ -143,14 +155,17 @@ type Session struct {
 	info   Connection
 }
 
-func (s *Session) ID() string   { return s.info.ID }
-func (s *Session) Close() error { return s.client.Close() }
+func (s *Session) ID() string { return s.info.ID }
+func (s *Session) Close() error {
+	defer s.raw.Close()
+	return s.client.Close()
+}
 
-func Open(ctx context.Context, p Pairing, keyFile string) (*Session, Connection, error) {
+func Open(ctx context.Context, p Pairing, keyFile, existingKeyFile string) (*Session, Connection, error) {
 	if !p.Confirmed {
 		return nil, Connection{}, fmt.Errorf("pairing was not confirmed")
 	}
-	selection := Selection{Interface: p.Path.Interface, Local: p.Path.Local, Remote: p.Path.Remote, Pin: p.Pin, Nonce: p.Nonce}
+	selection := Selection{Interface: p.Path.Interface, Local: p.Path.Local, Remote: p.Path.Remote, Pin: p.Pin, Nonce: p.Nonce, Existing: p.Existing}
 	if p.Source == "beacon" {
 		selection.Candidate = &discovery.Candidate{Pin: p.Pin, Nonce: p.Nonce, Paths: []discovery.Path{p.Path}}
 	}
@@ -165,7 +180,16 @@ func Open(ctx context.Context, p Pairing, keyFile string) (*Session, Connection,
 	if err != nil {
 		return nil, Connection{}, err
 	}
-	return open(ctx, p, key)
+	var existingKey ssh.Signer
+	if p.Existing != nil {
+		existingKey, err = readKey(existingKeyFile)
+		if err != nil {
+			return nil, Connection{}, fmt.Errorf("read system SSH credential: %w", err)
+		}
+	} else if existingKeyFile != "" {
+		return nil, Connection{}, fmt.Errorf("system SSH was not explicitly paired")
+	}
+	return open(ctx, p, key, existingKey)
 }
 
 func readKey(keyFile string) (ssh.Signer, error) {
@@ -193,7 +217,7 @@ func readKey(keyFile string) (ssh.Signer, error) {
 	return key, nil
 }
 
-func open(ctx context.Context, p Pairing, key ssh.Signer) (*Session, Connection, error) {
+func open(ctx context.Context, p Pairing, key, existingKey ssh.Signer) (*Session, Connection, error) {
 	var info Connection
 	remote, local := p.Path.Remote, p.Path.Local
 	if remote.Addr().IsLinkLocalUnicast() && remote.Addr().Is6() {
@@ -224,20 +248,20 @@ func open(ctx context.Context, p Pairing, key ssh.Signer) (*Session, Connection,
 	}
 	stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
 	defer stop()
-	c, ch, reqs, err := ssh.NewClientConn(raw, remote.String(), &ssh.ClientConfig{
-		User: host.User,
-		Auth: []ssh.AuthMethod{ssh.PublicKeys(key)},
-		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
-			if ssh.FingerprintSHA256(key) != p.Pin {
-				return fmt.Errorf("host fingerprint differs from the confirmed identity")
-			}
-			return nil
-		},
-	})
+	var transport net.Conn = raw
+	var outer netip.AddrPort = remote
+	if p.Existing != nil {
+		transport, err = p.Existing.openBridge(ctx, raw, remote, existingKey)
+		if err != nil {
+			return nil, Connection{}, err
+		}
+		outer = p.Existing.endpoint()
+		info.Transport, info.Bridge = "system_ssh", outer
+	}
+	client, err := authenticatedClient(transport, outer.String(), host.User, p.Pin, key)
 	if err != nil {
 		return nil, Connection{}, err
 	}
-	client := ssh.NewClient(c, ch, reqs)
 	s := &Session{raw: raw, client: client, nonce: p.Nonce}
 	probe, err := s.probe()
 	if err != nil {

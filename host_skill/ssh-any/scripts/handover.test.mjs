@@ -20,6 +20,14 @@ test('beacon pairing never falls back to another interface or manual mode', asyn
   assert.deepEqual(seen, phases.slice(0, 1));
 });
 
+test('system SSH is never selected from a beacon', async () => {
+  const report = await handover({ ...plan, existing_ssh: { username: 'operator' }, existing_ssh_key: '/separate-key' }, async () => {
+    assert.fail('must reject before calling the controller');
+  });
+  assert.equal(report.failed_step, 'input');
+  assert.match(report.error, /explicit manual endpoint/);
+});
+
 test('reports all six steps and keeps one authenticated session in explicit manual mode', async () => {
   const seen = [];
   const replies = [{ candidates: [] }, { confirmed: true, source: 'manual' },

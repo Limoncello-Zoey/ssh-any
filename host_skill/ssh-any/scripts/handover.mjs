@@ -66,6 +66,9 @@ export async function handover(plan, call, convert = p => p) {
     insist(Array.isArray(plan.commands) && plan.commands.length > 0, 'select approved command checks');
     insist(Array.isArray(plan.files) && plan.files.length > 0, 'select files for the handover');
     insist(plan.mode !== 'manual' || typeof plan.remote_address === 'string', 'manual mode needs an independently provided endpoint');
+    insist((plan.existing_ssh === undefined && plan.existing_ssh_key === undefined) ||
+      (plan.mode === 'manual' && plan.existing_ssh && typeof plan.existing_ssh_key === 'string' && plan.existing_ssh_key.length > 0),
+    'system SSH compatibility needs an explicit manual endpoint and local credential');
 
     step = 'discover_ssh_hosts';
     const { candidates } = await call(step, { interface: plan.interface, wait_seconds: plan.wait_seconds, discovery_port: plan.discovery_port });
@@ -73,6 +76,7 @@ export async function handover(plan, call, convert = p => p) {
 
     step = 'confirm_device_pairing';
     const selection = { interface: plan.interface, remote_address: plan.remote_address, local_address: plan.local_address, confirmed_fingerprint: plan.confirmed_fingerprint, nonce: plan.nonce };
+    if (plan.existing_ssh) selection.existing_ssh = plan.existing_ssh;
     if (plan.mode === 'beacon') {
       const candidate = candidates.find(c => c.host_fingerprint === plan.confirmed_fingerprint && c.nonce === plan.nonce);
       insist(candidate, 'the confirmed device was not discovered on this interface');
@@ -83,7 +87,7 @@ export async function handover(plan, call, convert = p => p) {
     report.pairing = await call(step, selection);
     insist(report.pairing.confirmed === true && report.pairing.source === plan.mode, 'pairing did not confirm the selected method');
     step = 'connect_and_probe';
-    report.connection = await call(step, { operator_key: convert(plan.operator_key) });
+    report.connection = await call(step, { operator_key: convert(plan.operator_key), existing_ssh_key: plan.existing_ssh_key && convert(plan.existing_ssh_key) });
     insist(report.connection.connected === true && report.connection.path.interface === plan.interface, 'connection did not use the selected interface');
     report.network_reachable = true;
     const session_id = report.connection.session_id;
@@ -115,9 +119,11 @@ async function main() {
   insist(process.argv.length === 3, 'usage: node handover.mjs LOCAL_PLAN.json');
   const plan = JSON.parse(readFileSync(process.argv[2], 'utf8'));
   insist(typeof plan.controller === 'string' && plan.controller.length > 0, 'set the native controller executable');
-  if (process.platform !== 'win32' && typeof plan.operator_key === 'string' && plan.operator_key.startsWith('/')) {
-    const key = statSync(plan.operator_key);
-    insist(key.isFile() && (key.mode & 0o077) === 0, 'use a private operator key with mode 0600');
+  for (const path of [plan.operator_key, plan.existing_ssh_key]) {
+    if (process.platform !== 'win32' && typeof path === 'string' && path.startsWith('/')) {
+      const key = statSync(path);
+      insist(key.isFile() && (key.mode & 0o077) === 0, 'use private keys with mode 0600');
+    }
   }
   const session = worker(plan.controller);
   const report = await handover(plan, session.call, p => nativePath(plan.controller, p));

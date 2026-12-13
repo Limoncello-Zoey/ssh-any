@@ -20,6 +20,12 @@ Use Node.js on the controller side for this helper. The node on the USB media do
 
 For an explicitly selected Windows/WSL localhost test, use `mode: "manual"`, `interface: "virtual-loopback"` and `remote_address: "127.0.0.1:PORT"`. This path accepts no beacon or non-loopback endpoint and is never used automatically. Its report represents a virtual path, not a wired or wireless result.
 
+## Existing system SSH
+
+Start the temporary Host locally with `-serve -listen 127.0.0.1:0` and the usual local approvals. In the manual plan, set `remote_address` to the system SSH address and port. Keep the temporary Host's fingerprint, nonce, and operator key in the usual fields. Add `existing_ssh` with `username`, the independently confirmed system Ed25519 `confirmed_fingerprint`, and the port printed by the temporary Host as `bridge_port`. Provide the local path to the existing account's authorized private key as `existing_ssh_key`.
+
+The account must already be allowed to forward to that loopback port. The controller does not enable forwarding, change the service, execute commands on the outer SSH connection, or fall back to a different path. The report records the outer TCP path and the temporary Host's loopback endpoint separately.
+
 Each command names an entry in the device operator's `-command-file` catalog. `expected_exit_code` defaults to zero. Timeout or a different exit code stops the handover. Each file is written under `-receive-dir`; the parent must already exist. `timeout_seconds` for a file is optional. The helper returns a JSON report even when an action fails and exits nonzero for an incomplete handover.
 
 For direct tools, run `sshany-control serve` and write one JSON object per line. Each response echoes `id` and contains `result` or `error`. Keep the same process open and use the returned `session_id` in later requests. Closing standard input closes the authenticated session. Discovery is also available as a one-shot CLI subcommand.
@@ -27,8 +33,8 @@ For direct tools, run `sshany-control serve` and write one JSON object per line.
 | `method` | `params` |
 | --- | --- |
 | `discover_ssh_hosts` | `interface`, optional `wait_seconds` and `discovery_port` |
-| `confirm_device_pairing` | `interface`, `remote_address`, `confirmed_fingerprint`, `nonce`, optional `local_address` and full discovery `candidate` |
-| `connect_and_probe` | `operator_key` |
+| `confirm_device_pairing` | `interface`, `remote_address`, `confirmed_fingerprint`, `nonce`, optional `local_address` and full discovery `candidate`, or explicit manual `existing_ssh` |
+| `connect_and_probe` | `operator_key`, optional `existing_ssh_key` for system SSH |
 | `send_connection_ack` | `session_id` |
 | `run_remote_command` | `session_id`, `command`, `timeout_sec`, `max_output_bytes` |
 | `upload_file_and_verify` | `session_id`, `local_path`, `remote_path`, optional `timeout_seconds` |

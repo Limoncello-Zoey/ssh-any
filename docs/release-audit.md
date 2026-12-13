@@ -21,5 +21,5 @@
 ### 发行门槛
 
 - [双实体 U 盘与启动](media-tests.md)、[六工具 Skill](skill-tests.md)、[命令](command-tests.md)、[上传](transfer-tests.md)和[恢复](recovery-tests.md)已有独立验收。Windows 到 WSL2 的镜像网络经显式回环完成，独立计分。
-- 树莓派系统 SSH 共存和管理通道已核对；复用系统 SSH 作为本产品 Host 尚未接入。未增加未经实机验证的 Windows ARM64 或 macOS 入口。
+- 树莓派系统 SSH 共存和管理通道已核对；系统 SSH 兼容入口经热点实测，仍要求下位机本地批准并启动临时 Host。未增加未经实机验证的 Windows ARM64 或 macOS 入口。
 - 首版物理插线和有线会话物理恢复仍待现场操作。没有用预配地址、无线替跑或虚拟网络替代它们。

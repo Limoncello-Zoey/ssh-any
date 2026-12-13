@@ -67,3 +67,30 @@ func TestVirtualLoopbackRequiresExplicitManualIPv4(t *testing.T) {
 		}
 	}
 }
+
+func TestExistingSSHRequiresSeparateIdentityAndManualEndpoint(t *testing.T) {
+	const pin = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	const outerPin = "SHA256:BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	s := Selection{Interface: VirtualLoopback, Remote: netip.MustParseAddrPort("127.0.0.1:22"), Pin: pin, Nonce: "00000000000000000000000000000001"}
+	s.Existing = &ExistingSSH{User: "operator", Pin: outerPin, BridgePort: 49152}
+	got, err := Pair(s)
+	if err != nil || got.Existing == nil || got.Existing.endpoint().String() != "127.0.0.1:49152" || got.Source != "manual" {
+		t.Fatalf("expected explicit nested SSH path, got %+v, %v", got, err)
+	}
+	for _, existing := range []ExistingSSH{
+		{User: "operator", Pin: pin, BridgePort: 49152},
+		{User: "operator", Pin: outerPin, BridgePort: 22},
+		{User: "operator", Pin: outerPin},
+		{Pin: outerPin, BridgePort: 49152},
+	} {
+		s.Existing = &existing
+		if _, err := Pair(s); err == nil {
+			t.Fatalf("accepted invalid compatibility pairing: %+v", existing)
+		}
+	}
+	s.Existing = got.Existing
+	s.Candidate = &discovery.Candidate{}
+	if _, err := Pair(s); err == nil {
+		t.Fatal("beacon pairing enabled system SSH compatibility")
+	}
+}

@@ -58,7 +58,7 @@ install -m 644 media/使用说明.md "$output/使用说明.md"
 install -m 644 media/COMPATIBILITY.md "$output/COMPATIBILITY.md"
 acceptance="$output/resources/acceptance"
 mkdir -p -- "$acceptance"
-for doc in release-audit network-tests media-tests skill-tests command-tests transfer-tests recovery-tests; do
+for doc in release-audit network-tests media-tests skill-tests command-tests transfer-tests recovery-tests system-ssh-tests; do
     install -m 644 "docs/$doc.md" "$acceptance/$doc.md"
 done
 skill="$output/resources/skill/ssh-any"

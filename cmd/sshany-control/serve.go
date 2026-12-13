@@ -108,14 +108,15 @@ func (w *worker) dispatch(q request) (any, error) {
 			return nil, fmt.Errorf("this worker already owns an SSH session")
 		}
 		var p struct {
-			Key string `json:"operator_key"`
+			Key         string `json:"operator_key"`
+			ExistingKey string `json:"existing_ssh_key"`
 		}
 		if err := json.Unmarshal(q.Params, &p); err != nil {
 			return nil, err
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
-		session, info, err := controller.Open(ctx, w.pairing, p.Key)
+		session, info, err := controller.Open(ctx, w.pairing, p.Key, p.ExistingKey)
 		if err == nil {
 			w.session = session
 		}
