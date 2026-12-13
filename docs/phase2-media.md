@@ -24,3 +24,14 @@ a temporary controller home; the test then removed the public key from the media
 This is a single flash drive exercised by two environments on the same machine.
 It does not count as carrying the same drive across devices, a Raspberry Pi result,
 or a physical network pass. See [phase 2 acceptance](portable-tests.md).
+
+## Candidate 1924181
+
+The refreshed candidate includes the controller crash cleanup and native Windows
+IPv6 multicast membership fix. It was rebuilt offline from `git archive 1924181`
+into `dist/phase2-m5-1924181` and independently verified on
+`E:\SSH-Any-Phase2-RC-1924181`. The manifest SHA-256 is
+`c4ecfd5db081a0e6c9224ed5c6cb400dd8c19511ef1ee03b3f453c68daad6a96`.
+Both x64 media smoke tests passed again and left no key on the drive. The phase 1
+package still verified against its original manifest. ARM64 and bidirectional
+physical acceptance await the Raspberry Pi's original Wi-Fi/Tailscale access.

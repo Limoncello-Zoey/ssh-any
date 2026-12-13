@@ -6,6 +6,7 @@
 - Windows 11 是上位机，WSL2 Ubuntu 用于开发，ARM64 树莓派通过 `ssh pi` 管理。管理前确认走无线，实验数据走各自的本地接口。
 - 树莓派的 `wifi-link-watchdog.service` 已屏蔽且未运行。`sshany-hotspot` 优先自动连接，原无线配置可回退。
 - 有线保留两端原生配置。从链路建立就开始观察，允许无地址、无法互通。禁止测试前补地址或预配互通。
+- 二期实机验收使用 `/mnt/e/SSH-Any-Phase2-RC-1924181`；介质校验通过。连续三轮实机预检确认树莓派在 Tailscale 离线。恢复原 Wi-Fi/Tailscale 管理后，再做双向联机、跨设备介质、实物拔插，最后做手机热点。
 - 本机 `/mnt/e` 为 exFAT。树莓派 `/media/zoey/5CB2-F83E` 为 VFAT，已实测普通用户执行脚本和 ARM64 程序。
 - M7h/W02：树莓派先安排本地恢复，断开无线后启动 RC3，实测等待地址、重加入原热点、Windows 发现并交接；恢复同一 IPv4，不计 W03。见 [网络矩阵](network-tests.md)。
 - M7i/W03、D03：树莓派网络命名空间实测改址后旧候选失效、新旧两路独立更新、两路均完成交接。`scripts/test-isolated-paths.sh` 可复跑。物理热点改址及双链路广播待实测。
