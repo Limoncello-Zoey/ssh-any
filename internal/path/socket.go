@@ -4,6 +4,7 @@ package path
 import (
 	"encoding/binary"
 	"net"
+	"net/netip"
 	"syscall"
 )
 
@@ -21,6 +22,22 @@ func EnablePacketInfo(c *net.UDPConn) error {
 		return err
 	}
 	return option(raw, packetInfo)
+}
+
+func EnablePacketInfo6(c *net.UDPConn) error {
+	raw, err := c.SyscallConn()
+	if err != nil {
+		return err
+	}
+	return option(raw, packetInfo6)
+}
+
+func Multicast6(c *net.UDPConn, group netip.Addr, index int, join bool) error {
+	raw, err := c.SyscallConn()
+	if err != nil {
+		return err
+	}
+	return option(raw, func(fd uintptr) error { return multicast6(fd, group.As16(), index, join) })
 }
 
 func Bind(index int) func(string, string, syscall.RawConn) error {

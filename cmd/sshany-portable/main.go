@@ -20,25 +20,34 @@ import (
 
 	"sshany/internal/host"
 	"sshany/internal/operator"
+	"sshany/internal/portablelan"
 )
 
 func main() {
-	listen := flag.String("listen", "127.0.0.1:0", "preview: concrete local IP and port to bind")
+	listen := flag.String("listen", "", "diagnostic override: concrete local IP and port to bind without discovery")
+	linkMode := flag.String("link", "auto", "allowed connection mode: auto, wired, wireless")
 	flag.Parse()
-	address, err := netip.ParseAddrPort(*listen)
+	mode, err := portablelan.ParseMode(*linkMode)
+	var address netip.AddrPort
+	if err == nil && *listen != "" {
+		address, err = netip.ParseAddrPort(*listen)
+		if mode != portablelan.Auto {
+			err = errors.New("-listen and explicit -link cannot be combined")
+		}
+	}
 	if err != nil || flag.NArg() != 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := start(ctx, address); err != nil {
+	if err := start(ctx, address, mode); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func start(ctx context.Context, address netip.AddrPort) error {
+func start(ctx context.Context, address netip.AddrPort, mode portablelan.Mode) error {
 	account, err := user.Current()
 	if err != nil {
 		return err
@@ -50,7 +59,24 @@ func start(ctx context.Context, address netip.AddrPort) error {
 	if err != nil {
 		return err
 	}
-	return serve(ctx, os.Stdin, os.Stdout, filepath.Join(filepath.Dir(exe), ".."), account.Username, address)
+	usb := filepath.Join(filepath.Dir(exe), "..")
+	if address.IsValid() {
+		return serve(ctx, os.Stdin, os.Stdout, usb, account.Username, address)
+	}
+	id, err := approve(ctx, os.Stdin, os.Stdout, usb, account.Username)
+	if err != nil {
+		return err
+	}
+	if id == nil {
+		_, err = fmt.Fprintln(os.Stdout, "Not authorized; no service started.")
+		return err
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	name, _ := os.Hostname()
+	_, _ = fmt.Fprintf(os.Stdout, "Authorized on %s links. Close this program to revoke access.\n", mode)
+	return portablelan.Serve(ctx, id, name, mode, os.Stdout)
 }
 
 func approve(ctx context.Context, in io.Reader, out io.Writer, usb, account string) (*host.Identity, error) {

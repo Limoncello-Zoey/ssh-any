@@ -12,6 +12,18 @@ func packetInfo(fd uintptr) error {
 	return windows.SetsockoptInt(windows.Handle(fd), windows.IPPROTO_IP, windows.IP_PKTINFO, 1)
 }
 
+func packetInfo6(fd uintptr) error {
+	return windows.SetsockoptInt(windows.Handle(fd), windows.IPPROTO_IPV6, windows.IPV6_PKTINFO, 1)
+}
+
+func multicast6(fd uintptr, group [16]byte, index int, join bool) error {
+	opt := windows.IPV6_LEAVE_GROUP
+	if join {
+		opt = windows.IPV6_JOIN_GROUP
+	}
+	return windows.SetsockoptIPv6Mreq(windows.Handle(fd), windows.IPPROTO_IPV6, opt, &windows.IPv6Mreq{Multiaddr: group, Interface: uint32(index)})
+}
+
 func bind(fd uintptr, index int, v6 bool) error {
 	const unicastIf = 31
 	if v6 {
@@ -25,6 +37,14 @@ const word = strconv.IntSize / 8
 const header = word + 8
 
 func ReceivedInterface(oob []byte) int {
+	return receivedInterface(oob, windows.IPPROTO_IP, windows.IP_PKTINFO, 4)
+}
+
+func ReceivedInterface6(oob []byte) int {
+	return receivedInterface(oob, windows.IPPROTO_IPV6, windows.IPV6_PKTINFO, 16)
+}
+
+func receivedInterface(oob []byte, level, typeID uint32, addressSize int) int {
 	for len(oob) >= header {
 		size := uint64(binary.NativeEndian.Uint32(oob))
 		if word == 8 {
@@ -33,8 +53,8 @@ func ReceivedInterface(oob []byte) int {
 		if size < header || size > uint64(len(oob)) {
 			return 0
 		}
-		if binary.NativeEndian.Uint32(oob[word:]) == windows.IPPROTO_IP && binary.NativeEndian.Uint32(oob[word+4:]) == windows.IP_PKTINFO && size == header+8 {
-			return int(binary.NativeEndian.Uint32(oob[header+4:]))
+		if binary.NativeEndian.Uint32(oob[word:]) == level && binary.NativeEndian.Uint32(oob[word+4:]) == typeID && size == uint64(header+addressSize+4) {
+			return int(binary.NativeEndian.Uint32(oob[header+addressSize:]))
 		}
 		advance := (int(size) + word - 1) &^ (word - 1)
 		if advance > len(oob) {
@@ -46,16 +66,23 @@ func ReceivedInterface(oob []byte) int {
 }
 
 func BroadcastControl(index int, source netip.Addr) []byte {
-	b := make([]byte, header+8)
+	return packetControl(index, source.AsSlice(), windows.IPPROTO_IP, windows.IP_PKTINFO)
+}
+
+func Control6(index int, source netip.Addr) []byte {
+	return packetControl(index, source.AsSlice(), windows.IPPROTO_IPV6, windows.IPV6_PKTINFO)
+}
+
+func packetControl(index int, address []byte, level, typeID uint32) []byte {
+	b := make([]byte, header+len(address)+4)
 	if word == 8 {
 		binary.NativeEndian.PutUint64(b, uint64(len(b)))
 	} else {
 		binary.NativeEndian.PutUint32(b, uint32(len(b)))
 	}
-	binary.NativeEndian.PutUint32(b[word:], windows.IPPROTO_IP)
-	binary.NativeEndian.PutUint32(b[word+4:], windows.IP_PKTINFO)
-	a := source.As4()
-	copy(b[header:], a[:])
-	binary.NativeEndian.PutUint32(b[header+4:], uint32(index))
+	binary.NativeEndian.PutUint32(b[word:], level)
+	binary.NativeEndian.PutUint32(b[word+4:], typeID)
+	copy(b[header:], address)
+	binary.NativeEndian.PutUint32(b[header+len(address):], uint32(index))
 	return b
 }
