@@ -20,11 +20,14 @@ The preview defaults to loopback and supports `-listen IP:PORT` for controlled
 tests. The SSH protocol username `sshany` does not select an OS user: permissions
 always come from the account running the portable binary.
 
-For remote commands, Linux uses the account owner's absolute `SHELL` (or
-`/bin/sh`); Windows uses the native `cmd.exe`. OpenSSH can connect with the
-operator key in `~/.ssh-any/operator`. Pin the exact displayed ephemeral
-fingerprint for this run; do not disable host-key verification. This preview
-does not yet generate the ephemeral controller config.
+Use the native program from `controller/`. Start with `status`, then use
+`connect -address IP:PORT -fingerprint SHA256:...` with the fingerprints from
+the controlled device (use the **Host key**, not the Operator). Use `run --
+'<command>'` for Agent commands, or `ssh -F <Config from status> ssh-any` for a
+regular terminal. Linux uses the account owner's absolute `SHELL` (or `/bin/sh`);
+Windows uses native `cmd.exe`. Use `rediscover -address IP:PORT` to find the
+same authorized run at a new address and `disconnect` to clear the connection
+and profile. Closing the host application revokes existing access.
 
 From source, `bash scripts/build-portable.sh` builds and checks the three-platform
 package in `dist/ssh-any-portable` without including an operator key.

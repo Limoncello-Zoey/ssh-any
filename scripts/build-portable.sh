@@ -14,6 +14,7 @@ mkdir -p -- "$stage"/{init-keys,controller,docs,usb/{Windows-x64,Linux-x64,Linux
 build_platform() {
     local os=$1 arch=$2 name=$3 suffix=$4
     CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -buildvcs=false -o "$stage/init-keys/init-$name$suffix" ./cmd/sshany-init
+    CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -buildvcs=false -o "$stage/controller/sshany-connect-$name$suffix" ./cmd/sshany-connect
     CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -buildvcs=false -o "$stage/usb/$name/ssh-any$suffix" ./cmd/sshany-portable
 }
 build_platform windows amd64 Windows-x64 .exe
@@ -22,6 +23,7 @@ build_platform linux arm64 Linux-arm64 ''
 install -m 644 usb/resources/keys/README.txt "$stage/usb/resources/keys/README.txt"
 install -m 644 docs/portable-tests.md "$stage/docs/portable-tests.md"
 install -m 644 docs/portable-preview.md "$stage/README.md"
+install -m 644 SKILL.md "$stage/SKILL.md"
 for module in golang.org/x/crypto golang.org/x/sys; do
     dir=$(go list -m -f '{{.Dir}}' "$module")
     install -m 644 "$dir/LICENSE" "$stage/usb/resources/licenses/${module##*/}-LICENSE.txt"

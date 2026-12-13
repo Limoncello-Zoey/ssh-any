@@ -14,6 +14,7 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 | M2b | Linux native terminal, resize, Ctrl+C, exit, channel reuse | `TestPortableTerminalShell`, `TestPortableTerminalResizeAndInterrupt` and system OpenSSH `-tt` pass in Linux x64 loopback. Raspberry Pi and physical link checks pending. |
 | M2c | Windows ConPTY, resize, Ctrl+C, exit, reuse, revocation | `TestPortableWindowsTerminal` and Windows system OpenSSH `-tt` pass in native Windows 11 x64 loopback. Physical link checks pending. |
 | M3a | Pinned controller handshake, two probes on one connection, reject wrong fingerprint, run and OS account, generated OpenSSH profile | `TestPinnedSessionAndOpenSSHProfile` passes in Linux x64 and native Windows x64 loopback, including system OpenSSH with the generated profile. |
+| M3b | Separate controller process invocations, input/stderr/status, detect lost connection, readdress same identity, reject new identity, disconnect removes profile | Built controller exercised by `TestControllerAcrossProcesses` on Linux x64 and native Windows x64 loopback. Explicit endpoint only; M4 discovery and real Agent acceptance pending. |
 | M5 | Same physical media across multiple devices, no persistent identity | Real host checks pending |
 | M2/M3 | Standard OpenSSH terminal and commands in both physical roles, then Agent access and reconnect | Pending |
 | M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Pending |
