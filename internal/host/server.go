@@ -41,15 +41,17 @@ type Server struct {
 }
 
 type Identity struct {
-	config    *ssh.ServerConfig
-	hostKey   ssh.PublicKey
-	probe     []byte
-	commands  command.Catalog
-	nonce     string
-	active    chan struct{}
-	acked     atomic.Bool
-	receive   *transfer.Storage
-	uploading atomic.Bool
+	config            *ssh.ServerConfig
+	hostKey           ssh.PublicKey
+	probe             []byte
+	commands          command.Catalog
+	nonce             string
+	active            chan struct{}
+	acked             atomic.Bool
+	receive           *transfer.Storage
+	uploading         atomic.Bool
+	keepaliveInterval time.Duration
+	keepaliveTimeout  time.Duration
 }
 
 func NewIdentity(operator ssh.PublicKey, probe []byte) (*Identity, error) {
@@ -79,7 +81,7 @@ func NewIdentity(operator ssh.PublicKey, probe []byte) (*Identity, error) {
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return nil, err
 	}
-	return &Identity{config: config, hostKey: signer.PublicKey(), probe: bytes.Clone(probe), nonce: hex.EncodeToString(nonce[:]), active: make(chan struct{}, 1)}, nil
+	return &Identity{config: config, hostKey: signer.PublicKey(), probe: bytes.Clone(probe), nonce: hex.EncodeToString(nonce[:]), active: make(chan struct{}, 1), keepaliveInterval: 5 * time.Second, keepaliveTimeout: 3 * time.Second}, nil
 }
 
 func (i *Identity) HostKey() ssh.PublicKey { return i.hostKey }
@@ -165,6 +167,12 @@ func (s *Server) Serve(ctx context.Context) error {
 				<-s.identity.active
 			}()
 			_ = raw.SetDeadline(time.Time{})
+			aliveCtx, endKeepalive := context.WithCancel(ctx)
+			keepaliveDone := make(chan struct{})
+			go func() {
+				defer close(keepaliveDone)
+				keepalive(aliveCtx, conn, raw, s.identity.keepaliveInterval, s.identity.keepaliveTimeout)
+			}()
 			requestsDone := make(chan struct{})
 			go func() {
 				defer close(requestsDone)
@@ -177,6 +185,8 @@ func (s *Server) Serve(ctx context.Context) error {
 				}
 			}()
 			s.handleChannels(conn, channels)
+			endKeepalive()
+			<-keepaliveDone
 			<-requestsDone
 		})
 	}
