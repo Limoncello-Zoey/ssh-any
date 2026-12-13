@@ -44,6 +44,22 @@ function nativePath(executable, path) {
   return path;
 }
 
+function commandExpectation(check) {
+  insist(typeof check?.command === 'string' && check.command.length > 0, 'select an approved command name');
+  const expected = {
+    expected_timed_out: check.expected_timed_out ?? false,
+    expected_exit_code: check.expected_exit_code ?? (check.expected_timed_out === true ? -1 : 0),
+    expected_truncated: check.expected_truncated,
+    expected_stdout: check.expected_stdout,
+    expected_stderr: check.expected_stderr,
+  };
+  insist(typeof expected.expected_timed_out === 'boolean' && Number.isInteger(expected.expected_exit_code) &&
+    (expected.expected_truncated === undefined || typeof expected.expected_truncated === 'boolean') &&
+    ['expected_stdout', 'expected_stderr'].every(k => expected[k] === undefined || typeof expected[k] === 'string'),
+  `invalid expectations for verification command ${check.command}`);
+  return expected;
+}
+
 export async function handover(plan, call, convert = p => p) {
   const report = {
     interface: plan.interface,
@@ -69,6 +85,7 @@ export async function handover(plan, call, convert = p => p) {
     insist((plan.existing_ssh === undefined && plan.existing_ssh_key === undefined) ||
       (plan.mode === 'manual' && plan.existing_ssh && typeof plan.existing_ssh_key === 'string' && plan.existing_ssh_key.length > 0),
     'system SSH compatibility needs an explicit manual endpoint and local credential');
+    const expectations = plan.commands.map(commandExpectation);
 
     step = 'discover_ssh_hosts';
     const { candidates } = await call(step, { interface: plan.interface, wait_seconds: plan.wait_seconds, discovery_port: plan.discovery_port });
@@ -96,10 +113,15 @@ export async function handover(plan, call, convert = p => p) {
     insist(report.acknowledgement.ack_sent === true, 'node did not acknowledge this session');
 
     step = 'run_remote_command';
-    for (const { command, timeout_sec = 30, max_output_bytes = 65536, expected_exit_code = 0 } of plan.commands) {
+    for (const [i, { command, timeout_sec = 30, max_output_bytes = 65536 }] of plan.commands.entries()) {
       const result = await call(step, { session_id, command, timeout_sec, max_output_bytes });
-      report.commands.push({ command, expected_exit_code, ...result });
-      insist(!result.timed_out && result.exit_code === expected_exit_code, `verification command ${command} did not meet the expected result`);
+      const expected = expectations[i];
+      report.commands.push({ command, ...result, ...expected });
+      insist(Object.entries(expected).every(([key, want]) => {
+        if (want === undefined) return true;
+        const field = key.slice('expected_'.length);
+        return (field === 'timed_out' ? result[field] ?? false : result[field]) === want;
+      }), `verification command ${command} did not meet the expected result`);
     }
     step = 'upload_file_and_verify';
     for (const { local_path, remote_path, timeout_seconds } of plan.files) {

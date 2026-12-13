@@ -19,6 +19,7 @@
 - 同一已确认 SSH 会话中，`upload_file_and_verify` 已通过热点实机验证空文件、中文及空格路径、二进制及 32 MiB 文件。需下位机明确允许 `-receive-dir`（支持硬链接的本地文件系统）。见 [传输验收](transfer-tests.md)。
 - `run_remote_command` 仅运行下位机本地清单中的固定命令。热点实机验证分离输出、非零退出、截断、超时和原会话复用；Linux 与 Windows 本机进程清理通过。见 [命令验收](command-tests.md)。
 - 发行包包含 `host_skill/ssh-any` 的 Skill、参考和报告脚本。通过热点完整实测；M4b 的间歇广播空结果仍保留。见 [Skill 验收](skill-tests.md)。
+- M7o：报告助手新增命令预期断言；实体 RC3 在 Windows 热点同一发现会话完成分离输出、非零、超时、截断、超时后复用及三类文件独立校验，见 [Skill 验收](skill-tests.md)。新助手未写入 RC3。
 - 热点上传中强制结束下位机后，重启清理专用暂存区，保留原文件，并用新会话完成原目标路径的重传。Windows/Linux 本机租约互斥通过。见 [恢复验收](recovery-tests.md)。
 - SSH 保活请求无响应时释放旧会话并恢复可发现状态；Linux/Windows 原生回环用真实 SSH 模拟无响应已通过。
 - M7k/E07：RC3 隔离实测活动会话遇虚拟链路断开后撤监听、旧会话不可用，恢复后新发现和文件校验成功。见 [恢复验收](recovery-tests.md)；不代替物理拔插。
