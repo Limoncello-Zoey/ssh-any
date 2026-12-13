@@ -162,3 +162,9 @@ ssh pi 'sudo -n bash -s -- /media/zoey/5CB2-F83E/SSH-Any-RC3 $(id -un)' \
 - **E05**：删除两个命名空间的全部非回环 IPv4 地址，检查四个虚拟接口均已接通且仅有 IPv6 链路本地地址。自适应 Host 报 `ipv6_link_local_only`，双向自动发现均为空。交换控制器和 Host 角色，从各端显式绑定 IPv6 链路本地地址，以本端接口确定作用域。两条实际 TCP 连接分别使用 `%rx-a` 和 `%tx-a`，各自通过配对、环境探针、确认、命令和文件 SHA-256。
 
 两个命名空间、临时监听与文件均清理，树莓派无线默认路由和系统 SSH PID `1027` 不变。这不是实物双端 IPv6-only，也不代表 Windows 与树莓派之间的反向有线交接；Windows→树莓派的自然 IPv6 实测见 M7c。
+
+## M7m：原生 IPv6 反向实物交接
+
+2026-12-14 CST，运行号 `sshany-reverse-real.WNd7ZEvP`。M7l 清理后只读复查发现树莓派 `eth0` 已自然恢复 `fe80::/64` 链路本地地址。Windows 11 原生有线接口 21 保留原 IPv4 及 IPv6 链路本地地址。Windows 从 exFAT 上的 RC3 以普通用户批准并启动临时 IPv6 Host；树莓派通过无线 Tailscale 接收管理命令，实际交接则从 VFAT 上运行 RC3 控制器并仅选 `eth0`。没有设置地址、切换网卡或借无线回退。
+
+有线候选为空，核对 Windows 本机 Host 显示以后手动配对。树莓派记录实际 TCP 为 `[fe80::c323:330b:ff75:5c0c%eth0]:49825` → `[fe80::6181:d667:3c9d:99d1%eth0]:63386`。环境探针、会话确认、`whoami`（退出码 0）和文件传输均通过；两端独立 SHA-256 一致。Windows 临时 Host 退出，工作密钥和测试文件清理；前后 Windows 外网经 `WLAN`、HTTPS 200，树莓派默认出口仍为 `wlan0`、系统 SSH 状态与 PID 不变。本轮验证反向实物手动交接，未发生会话中的拔插，也不是严格的双端 IPv6-only 实物样本。
