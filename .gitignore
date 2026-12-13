@@ -1,0 +1,6 @@
+/dist/
+/local/
+*.exe
+*.key
+*.pem
+*.jsonl
