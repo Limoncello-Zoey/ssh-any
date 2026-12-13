@@ -9,4 +9,4 @@
 
 An existing system SSH server can carry an explicitly paired handover to a temporary Host bound to device-local loopback. This needs a previously authorized account, an independently confirmed Ed25519 host key and local forwarding already allowed by the service. Verified with the Raspberry Pi's OpenSSH over the Windows hotspot. The launch media can be exFAT or VFAT; the upload destination must support hard links. IPv4 discovery requires broadcast-capable local interfaces. IPv6 automatic discovery is not included. Interface and firewall policies can prevent discovery or inbound SSH without affecting the local launcher.
 
-See [acceptance status](resources/acceptance/release-audit.md) for evidence, pending physical tests and independent network results.
+Physical replug was observed independently on Windows and Raspberry Pi without assigning addresses. The Pi briefly had an IPv6 link-local address and then lost it while the link stayed up; native wired IPv4 handover and unplug/replug during an active session remain unverified. See [acceptance status](resources/acceptance/release-audit.md) for per-scenario results and outstanding tests.
