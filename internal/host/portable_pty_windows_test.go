@@ -12,6 +12,38 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+func TestPortableWindowsTerminalDrainsInputAfterSSHEOF(t *testing.T) {
+	if !supportsTerminal() {
+		t.Skip("Windows does not provide ConPTY")
+	}
+	c := newPortableFixture(t).dial(t)
+	s, err := c.NewSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.RequestPty("xterm", 24, 80, nil); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	s.Stdin = strings.NewReader("echo DRAIN-%OS%\rexit /b 29\r")
+	s.Stdout = &out
+	if err := s.Shell(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.Wait() }()
+	select {
+	case err := <-done:
+		var status *ssh.ExitError
+		if !errors.As(err, &status) || status.ExitStatus() != 29 || !strings.Contains(out.String(), "DRAIN-Windows_NT") {
+			t.Fatalf("PTY must consume buffered input before exiting: %v, %q", err, out.String())
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("PTY did not process the exit command")
+	}
+}
+
 func TestPortableWindowsTerminal(t *testing.T) {
 	if !supportsTerminal() {
 		t.Skip("Windows does not provide ConPTY")

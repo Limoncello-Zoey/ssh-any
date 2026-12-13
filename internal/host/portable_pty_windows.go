@@ -77,6 +77,10 @@ func startTerminal(cmd *exec.Cmd, req terminalRequest) (*shellChild, error) {
 		return nil, err
 	}
 	child.proc = job
+	// Closing the ConPTY input pipe shuts down the console, even with data
+	// still queued. SSH input EOF is only a half-close; leave the pipe open
+	// until the program exits or the channel is closed.
+	child.eof = func() {}
 	child.collect = func() exitResult {
 		defer windows.CloseHandle(proc)
 		var code uint32
