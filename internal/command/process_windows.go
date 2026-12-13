@@ -22,7 +22,10 @@ func start(cmd *exec.Cmd) (process, error) {
 		return process{}, err
 	}
 	// Assign the job before the first user instruction can run or spawn a child.
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_SUSPENDED | windows.CREATE_NO_WINDOW}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED | windows.CREATE_NO_WINDOW
 	if err := cmd.Start(); err != nil {
 		cleanup()
 		return process{}, err
@@ -33,7 +36,24 @@ func start(cmd *exec.Cmd) (process, error) {
 		cleanup()
 		return process{}, err
 	}
-	return process{kill: func() { _ = windows.TerminateJobObject(job, 1) }, close: cleanup}, nil
+	return process{
+		kill:  func() { _ = windows.TerminateJobObject(job, 1) },
+		close: cleanup,
+		signal: func(name string) bool {
+			var code uint32
+			switch name {
+			case "INT":
+				code = 130
+			case "KILL":
+				code = 137
+			case "TERM":
+				code = 143
+			default:
+				return false
+			}
+			return windows.TerminateJobObject(job, code) == nil
+		},
+	}, nil
 }
 
 func resumeInJob(pid uint32, job windows.Handle) error {

@@ -237,10 +237,6 @@ func (s *Server) handleChannels(conn *ssh.ServerConn, channels <-chan ssh.NewCha
 		sessions.Wait()
 	}()
 	for c := range channels {
-		if s.identity.portable != nil {
-			_ = c.Reject(ssh.Prohibited, "portable command channels not enabled in this preview")
-			continue
-		}
 		if c.ChannelType() != "session" {
 			_ = c.Reject(ssh.UnknownChannelType, "only session channels are enabled")
 			continue
@@ -259,6 +255,10 @@ func (s *Server) handleChannels(conn *ssh.ServerConn, channels <-chan ssh.NewCha
 		sessions.Go(func() {
 			defer func() { <-slots }()
 			defer ch.Close()
+			if s.identity.portable != nil {
+				servePortable(ch, reqs)
+				return
+			}
 			for r := range reqs {
 				var exec struct{ Command string }
 				if r.Type == "subsystem" && ssh.Unmarshal(r.Payload, &exec) == nil && exec.Command == command.Subsystem {

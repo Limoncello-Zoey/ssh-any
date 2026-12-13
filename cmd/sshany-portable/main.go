@@ -66,7 +66,7 @@ func approve(ctx context.Context, in io.Reader, out io.Writer, usb, account stri
 	if err != nil {
 		return nil, err
 	}
-	if _, err := fmt.Fprintf(out, "Account: %q\nOperator: %s\nHost key: %s\nScope: SSH as this account for this run (identity-only preview).\nType yes to authorize; anything else exits: ",
+	if _, err := fmt.Fprintf(out, "Account: %q\nOperator: %s\nHost key: %s\nScope: unrestricted SSH commands with this account's permissions for this run.\nType yes to authorize; anything else exits: ",
 		account, ssh.FingerprintSHA256(key), ssh.FingerprintSHA256(identity.HostKey())); err != nil {
 		return nil, err
 	}

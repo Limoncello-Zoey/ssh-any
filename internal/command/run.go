@@ -168,6 +168,20 @@ func (c Catalog) Run(parent context.Context, q Request) (Result, error) {
 }
 
 type process struct {
-	kill  func()
-	close func()
+	kill   func()
+	close  func()
+	signal func(string) bool
 }
+
+// ManagedProcess shares the restricted runner's process-group/job containment.
+// Callers are responsible for waiting on cmd and serializing these operations.
+type ManagedProcess struct{ process }
+
+func StartManaged(cmd *exec.Cmd) (ManagedProcess, error) {
+	p, err := start(cmd)
+	return ManagedProcess{p}, err
+}
+
+func (p ManagedProcess) Kill()                   { p.kill() }
+func (p ManagedProcess) Close()                  { p.close() }
+func (p ManagedProcess) Signal(name string) bool { return p.signal(name) }

@@ -1,7 +1,9 @@
-# SSH-Any portable identity preview
+# SSH-Any portable command preview
 
-This is a phase 2 development build. It tests per-run authorization and identity,
-not interactive access or automatic discovery. The phase 1 release is unchanged.
+This is a phase 2 development build. It supports per-run authorization and
+standard SSH remote commands without a preset command list. Interactive
+terminals and automatic discovery are still in development. The phase 1 release
+is unchanged.
 
 1. In the built package, run the initializer for the controller's platform from
    `init-keys/`. It creates or reuses `~/.ssh-any/operator` and exports only
@@ -17,6 +19,12 @@ not interactive access or automatic discovery. The phase 1 release is unchanged.
 The preview defaults to loopback and supports `-listen IP:PORT` for controlled
 tests. The SSH protocol username `sshany` does not select an OS user: permissions
 always come from the account running the portable binary.
+
+For remote commands, Linux uses the account owner's absolute `SHELL` (or
+`/bin/sh`); Windows uses the native `cmd.exe`. OpenSSH can connect with the
+operator key in `~/.ssh-any/operator`. Pin the exact displayed ephemeral
+fingerprint for this run; do not disable host-key verification. This preview
+does not yet generate the ephemeral controller config.
 
 From source, `bash scripts/build-portable.sh` builds and checks the three-platform
 package in `dist/ssh-any-portable` without including an operator key.

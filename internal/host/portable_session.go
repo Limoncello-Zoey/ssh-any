@@ -1,0 +1,167 @@
+package host
+
+import (
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+
+	"golang.org/x/crypto/ssh"
+	"sshany/internal/command"
+)
+
+func servePortable(ch ssh.Channel, requests <-chan *ssh.Request) {
+	for req := range requests {
+		var msg struct{ Command string }
+		isShell := req.Type == "shell" && len(req.Payload) == 0
+		isExec := req.Type == "exec" && ssh.Unmarshal(req.Payload, &msg) == nil && !strings.ContainsRune(msg.Command, 0)
+		if !isShell && !isExec {
+			_ = req.Reply(false, nil)
+			continue
+		}
+		cmd, err := shellCommand(msg.Command, isShell)
+		if err != nil {
+			_ = req.Reply(false, nil)
+			return
+		}
+		child, err := startPiped(cmd)
+		if err != nil {
+			_ = req.Reply(false, nil)
+			return
+		}
+		if err := req.Reply(true, nil); err != nil {
+			child.kill()
+			child.closePipes()
+			_ = child.wait()
+			return
+		}
+		child.serve(ch, requests)
+		return
+	}
+}
+
+type shellChild struct {
+	cmd    *exec.Cmd
+	proc   command.ManagedProcess
+	stdin  *os.File
+	stdout *os.File
+	stderr *os.File
+	mu     sync.Mutex
+	exited bool
+}
+
+func startPiped(cmd *exec.Cmd) (*shellChild, error) {
+	// Child-side *os.Files keep Wait independent of SSH I/O goroutines.
+	rIn, wIn, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer rIn.Close()
+	child := &shellChild{cmd: cmd, stdin: wIn}
+	ok := false
+	defer func() {
+		if !ok {
+			child.closePipes()
+		}
+	}()
+	rOut, wOut, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer wOut.Close()
+	child.stdout = rOut
+	rErr, wErr, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer wErr.Close()
+	child.stderr = rErr
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = rIn, wOut, wErr
+	child.proc, err = command.StartManaged(cmd)
+	ok = err == nil
+	return child, err
+}
+
+func (p *shellChild) closePipes() {
+	for _, file := range []*os.File{p.stdin, p.stdout, p.stderr} {
+		if file != nil {
+			_ = file.Close()
+		}
+	}
+}
+
+func (p *shellChild) kill() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.exited {
+		p.proc.Kill()
+	}
+}
+
+func (p *shellChild) signal(name string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return !p.exited && p.proc.Signal(name)
+}
+
+func (p *shellChild) wait() *os.ProcessState {
+	_ = p.cmd.Wait()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.proc.Kill() // Reap remaining group/job members even if the shell exited normally.
+	p.proc.Close()
+	p.exited = true
+	return p.cmd.ProcessState
+}
+
+func (p *shellChild) serve(ch ssh.Channel, requests <-chan *ssh.Request) {
+	defer p.closePipes()
+	go func() {
+		_, _ = io.Copy(p.stdin, ch)
+		_ = p.stdin.Close()
+	}()
+	var output sync.WaitGroup
+	output.Go(func() { _, _ = io.Copy(ch, p.stdout) })
+	output.Go(func() { _, _ = io.Copy(ch.Stderr(), p.stderr) })
+	done := make(chan *os.ProcessState, 1)
+	go func() {
+		state := p.wait()
+		output.Wait()
+		done <- state
+	}()
+	for {
+		select {
+		case state := <-done:
+			sendExit(ch, state)
+			return
+		case r, ok := <-requests:
+			if !ok {
+				p.kill()
+				p.closePipes()
+				<-done
+				return
+			}
+			var msg struct{ Name string }
+			accepted := r.Type == "signal" && ssh.Unmarshal(r.Payload, &msg) == nil && p.signal(msg.Name)
+			_ = r.Reply(accepted, nil)
+		}
+	}
+}
+
+func sendExit(ch ssh.Channel, state *os.ProcessState) {
+	if sig := exitSignal(state); sig != "" {
+		_, _ = ch.SendRequest("exit-signal", false, ssh.Marshal(struct {
+			Name     string
+			Core     bool
+			Message  string
+			Language string
+		}{Name: sig}))
+		return
+	}
+	code := 255
+	if state != nil && state.ExitCode() >= 0 {
+		code = state.ExitCode()
+	}
+	_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{uint32(code)}))
+}

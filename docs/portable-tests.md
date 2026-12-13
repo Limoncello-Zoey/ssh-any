@@ -9,7 +9,10 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 | M1 | Denial before listen, wrong key, legacy user, same-run reconnect, revocation, restart rejects previous pin | `cmd/sshany-portable` loopback tests pass on Linux x64 and native Windows x64 |
 | M1 | Build personal USB layout, no bundled key | Built all three platforms, verified SHA-256 manifest. On Linux, temporary initialization exported only the matching public key to the USB tree; OpenSSH confirmed both fingerprints and private permissions were `0600`. |
 | M1 | Unwritable target home | Linux built binary ran from a temporary USB tree with read-only `/sys` as `HOME`, approved, listened and stopped. This does not substitute for Windows and Raspberry Pi tests. |
+| M2a | OpenSSH executes an unregistered command with pinned host identity and returns the exact nonzero exit status | `TestPortableOpenSSHExec` passes with each platform's system OpenSSH, Linux x64 and native Windows x64 loopback |
+| M2a | Standard SSH non-PTY input, separate output streams, exit code, reuse, interrupt and revocation with a running subprocess | `TestPortableAcceptsUnregisteredCommands` and `TestPortableInterruptedAndRevokedCommands` pass on Linux x64 and native Windows x64 loopback |
+| M2b | Native terminal, resize, Ctrl+C, PTY cleanup | Pending |
 | M5 | Same physical media across multiple devices, no persistent identity | Real host checks pending |
-| M2/M3 | Standard OpenSSH terminal and commands in both roles, then Agent access and reconnect | Pending |
+| M2/M3 | Standard OpenSSH terminal and commands in both physical roles, then Agent access and reconnect | Pending |
 | M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Pending |
 | M5 | Phone hotspot, tested last; retain working phase 1 media | Pending |
