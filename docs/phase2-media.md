@@ -54,3 +54,11 @@ Verified directly from `E:\SSH-Any-Phase2-RC-7873443` and
 hotspot test. Both copies remained free of the temporary operator public key.
 See the [phase 2 acceptance matrix](portable-tests.md) for field results. These
 copies reside on separate physical drives; this is not the drive-swap test.
+
+The ARM64 build of `TestMediaBinaryWithUnwritableHome` also passed natively on
+the Pi against this VFAT copy. As the non-root account, the test confirmed it
+could not create a file in `/sys`, assigned `/sys` as the controlled process's
+home and working directory, then approved and pinned a loopback SSH connection
+and checked `whoami`. The test key was removed, and the media manifest passed
+both before and after the test. Loopback kept the test separate from the
+Ethernet and hotspot results.
