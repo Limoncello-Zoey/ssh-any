@@ -136,6 +136,28 @@ func (w *worker) dispatch(q request) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"ack_sent": true, "session_id": p.SessionID, "nonce": w.pairing.Nonce}, nil
+	case "upload_file_and_verify":
+		var p struct {
+			SessionID string `json:"session_id"`
+			Local     string `json:"local_path"`
+			Remote    string `json:"remote_path"`
+			Timeout   int    `json:"timeout_seconds"`
+		}
+		if err := json.Unmarshal(q.Params, &p); err != nil {
+			return nil, err
+		}
+		if w.session == nil || p.SessionID != w.session.ID() {
+			return nil, fmt.Errorf("no matching authenticated session in this worker")
+		}
+		if p.Timeout == 0 {
+			p.Timeout = 120
+		}
+		if p.Timeout < 1 || p.Timeout > 600 {
+			return nil, fmt.Errorf("timeout_seconds must be from 1 to 600")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(p.Timeout)*time.Second)
+		defer cancel()
+		return w.session.Upload(ctx, p.Local, p.Remote)
 	default:
 		return nil, fmt.Errorf("unsupported tool %q", q.Method)
 	}

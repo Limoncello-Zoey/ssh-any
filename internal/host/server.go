@@ -10,11 +10,14 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/ssh"
+
+	"sshany/internal/transfer"
 )
 
 const User = "handover"
@@ -38,12 +41,14 @@ type Server struct {
 }
 
 type Identity struct {
-	config  *ssh.ServerConfig
-	hostKey ssh.PublicKey
-	probe   []byte
-	nonce   string
-	active  chan struct{}
-	acked   atomic.Bool
+	config    *ssh.ServerConfig
+	hostKey   ssh.PublicKey
+	probe     []byte
+	nonce     string
+	active    chan struct{}
+	acked     atomic.Bool
+	receive   *os.Root
+	uploading atomic.Bool
 }
 
 func NewIdentity(operator ssh.PublicKey, probe []byte) (*Identity, error) {
@@ -79,6 +84,9 @@ func NewIdentity(operator ssh.PublicKey, probe []byte) (*Identity, error) {
 func (i *Identity) HostKey() ssh.PublicKey { return i.hostKey }
 func (i *Identity) Nonce() string          { return i.nonce }
 func (i *Identity) Acknowledged() bool     { return i.acked.Load() }
+
+// SetReceiveDirectory is called before the identity starts listening.
+func (i *Identity) SetReceiveDirectory(root *os.Root) { i.receive = root }
 
 func Listen(address netip.AddrPort, operator ssh.PublicKey, probe []byte) (*Server, error) {
 	i, err := NewIdentity(operator, probe)
@@ -199,6 +207,18 @@ func (s *Server) handleChannels(conn *ssh.ServerConn, channels <-chan ssh.NewCha
 			defer ch.Close()
 			for r := range reqs {
 				var exec struct{ Command string }
+				if r.Type == "subsystem" && ssh.Unmarshal(r.Payload, &exec) == nil && exec.Command == transfer.Subsystem {
+					id := s.identity
+					if id.receive == nil || !id.Acknowledged() || !id.uploading.CompareAndSwap(false, true) {
+						_ = r.Reply(false, nil)
+						return
+					}
+					defer id.uploading.Store(false)
+					if r.Reply(true, nil) == nil {
+						_ = transfer.Receive(id.receive, ch)
+					}
+					return
+				}
 				if r.Type != "exec" || ssh.Unmarshal(r.Payload, &exec) != nil || exec.Command != "sshany-probe" {
 					_ = r.Reply(false, nil)
 					continue

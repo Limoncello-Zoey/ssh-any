@@ -62,6 +62,7 @@ func run() error {
 	operatorKey := flag.String("operator-key", "", "Ed25519 operator public key (default: resources/keys/operator.pub)")
 	approval := flag.String("approve-key", "", "operator fingerprint approved on this device; otherwise prompt")
 	lifetime := flag.Duration("lifetime", 30*time.Minute, "maximum time this host may run")
+	receiveDir := flag.String("receive-dir", "", "locally approved directory for uploads after SSH acknowledgement")
 	var interfaces []string
 	flag.Func("interface", "advertise on this interface when ready (repeatable)", func(name string) error {
 		if strings.TrimSpace(name) == "" || slices.Contains(interfaces, name) || len(interfaces) >= 8 {
@@ -92,7 +93,7 @@ func run() error {
 		return json.NewEncoder(os.Stdout).Encode(s)
 	}
 	if *serve {
-		return runHost(s, *listen, *operatorKey, *approval, *lifetime, interfaces, uint16(*discoveryPort))
+		return runHost(s, *listen, *operatorKey, *approval, *lifetime, interfaces, uint16(*discoveryPort), *receiveDir)
 	}
 	fmt.Printf("SSH-Any | %s (%s/%s) | %s | elevated=%t\n", s.Hostname, s.OS, s.Arch, s.User, s.Elevated)
 	for _, i := range s.Interfaces {
@@ -102,7 +103,7 @@ func run() error {
 	return nil
 }
 
-func runHost(s status, listen, keyPath, approval string, lifetime time.Duration, interfaces []string, discoveryPort uint16) error {
+func runHost(s status, listen, keyPath, approval string, lifetime time.Duration, interfaces []string, discoveryPort uint16, receiveDir string) error {
 	if s.Elevated {
 		return fmt.Errorf("refusing to start the temporary host with elevated privileges")
 	}
@@ -149,6 +150,9 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration,
 		if len(interfaces) > 0 {
 			where = strings.Join(interfaces, ", ")
 		}
+		if receiveDir != "" {
+			fmt.Fprintf(os.Stderr, "This run allows verified uploads under %q.\n", receiveDir)
+		}
 		fmt.Fprintf(os.Stderr, "Temporary SSH on %s, as %s, for up to %s.\nOperator: %s\nCompare it with the operator's public key. Type the full fingerprint to start: ", where, s.User, lifetime, fingerprint)
 		line, err := input.ReadString('\n')
 		if err != nil {
@@ -167,6 +171,14 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration,
 	id, err := host.NewIdentity(operator, append(probe, '\n'))
 	if err != nil {
 		return fmt.Errorf("start temporary SSH host: %w", err)
+	}
+	if receiveDir != "" {
+		root, err := os.OpenRoot(receiveDir)
+		if err != nil {
+			return fmt.Errorf("open approved receive directory: %w", err)
+		}
+		defer root.Close()
+		id.SetReceiveDirectory(root)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

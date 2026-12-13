@@ -12,6 +12,12 @@ SSH user: handover. The preview only accepts the sshany-probe command.
 Enter or Ctrl+C stops the host. The entry does not modify system SSH,
 firewall rules or network settings. Do not put private keys on this drive.
 
+To allow verified uploads, select an existing local receive directory with
+-receive-dir. After SSH acknowledgement the controller can upload into
+that directory, using relative paths and existing subdirectories. Target
+files are never overwritten. Use a filesystem with hard-link support,
+such as NTFS or ext4, for the receive directory.
+
 To wait for a LAN interface instead of supplying an IP, run with
 -serve -interface NAME. Repeat -interface for each intended link. IPv4
 beacons are sent only while selected interfaces are ready and no current
