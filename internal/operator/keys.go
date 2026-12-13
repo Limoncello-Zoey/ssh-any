@@ -17,6 +17,16 @@ import (
 func PrivatePath(home string) string { return filepath.Join(home, ".ssh-any", "operator") }
 func PublicPath(usb string) string   { return filepath.Join(usb, "resources", "keys", "operator.pub") }
 
+func CreatePrivateDirectory(dir string) error {
+	if err := makePrivateDir(dir); err != nil {
+		return err
+	}
+	return checkPrivate(dir, true)
+}
+
+func CheckPrivateDirectory(dir string) error { return checkPrivate(dir, true) }
+func CheckPrivateFile(path string) error     { return checkPrivate(path, false) }
+
 func Init(home, usb string) (string, error) {
 	private := PrivatePath(home)
 	dir := filepath.Dir(private)
