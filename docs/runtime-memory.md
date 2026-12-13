@@ -1,6 +1,6 @@
 # SSH-Any 运行记忆
 
-2026-12-14 已验证 M1–M5 热点主路径，M6 上传中断重启和半开会话清理通过。下一步 M7 有线独立验收、Windows 反向接入、虚拟网络和双介质发行。
+2026-12-14 已验证 M1–M6，M7a 双介质候选包和三平台默认入口已通过。下一步 M7 有线独立验收、Windows 反向接入、虚拟网络和正式发行。
 
 - Windows 11 是上位机，WSL2 Ubuntu 用于开发，ARM64 树莓派通过 `ssh pi` 管理。管理前确认走无线，实验数据走各自的本地接口。
 - 树莓派的 `wifi-link-watchdog.service` 已屏蔽且未运行。`sshany-hotspot` 优先自动连接，原无线配置可回退。
@@ -19,6 +19,7 @@
 - 发行包包含 `host_skill/ssh-any` 的 Skill、参考和报告脚本。通过热点完整实测；M4b 的间歇广播空结果仍保留。见 [Skill 验收](skill-tests.md)。
 - 热点上传中强制结束下位机后，重启清理专用暂存区，保留原文件，并用新会话完成原目标路径的重传。Windows/Linux 本机租约互斥通过。见 [恢复验收](recovery-tests.md)。
 - SSH 保活请求无响应时释放旧会话并恢复可发现状态；Linux/Windows 原生回环用真实 SSH 模拟无响应已通过。物理断线恢复未验收。
+- `/mnt/e/SSH-Any-RC1` 和树莓派 VFAT 的 `SSH-Any-RC1` 分别校验 20 文件；默认交互启动、批准、监听、退出满足两只介质三平台验证。内含使用说明和兼容性矩阵，暂非正式发行。
 - 采用每次手动启动的便携模式，连接确认后停止广播，结束交接时清理。六个接口名称依开发文档。
 
 索引：[工作约定](../AGENTS.md) · [网络矩阵](network-tests.md) · [介质验收](media-tests.md) · [历史](history.md) · [原设计](../design-doc.md) · [开发接口](../develop-doc.md)

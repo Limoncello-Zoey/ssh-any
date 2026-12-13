@@ -1,7 +1,10 @@
-SSH-Any | Temporary SSH Host preview
+SSH-Any | Portable LAN handover
 
+See 使用说明.md for setup and COMPATIBILITY.md for the tested platforms.
 Select the launch file for your OS and CPU. On Linux, run the .sh file
-with sh from a terminal. On Windows, open the .exe directly.
+with sh from a terminal. On Windows, open the .exe directly. With no
+arguments, choose the intended LAN interface(s) and confirm the operator
+public key before the entry opens a listener.
 
 Use -status for JSON diagnostics. For the temporary SSH host, place the
 operator's Ed25519 public key at resources/keys/operator.pub, then run the

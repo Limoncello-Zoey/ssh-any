@@ -54,6 +54,8 @@ done
 install -m 755 media/launch-linux-x64.sh "$output/启动-Linux-x64.sh"
 install -m 755 media/launch-linux-arm64.sh "$output/启动-Linux-ARM64.sh"
 install -m 644 media/README.txt "$output/README.txt"
+install -m 644 media/使用说明.md "$output/使用说明.md"
+install -m 644 media/COMPATIBILITY.md "$output/COMPATIBILITY.md"
 skill="$output/resources/skill/ssh-any"
 mkdir -p -- "$skill/references" "$skill/scripts"
 install -m 644 host_skill/ssh-any/SKILL.md "$skill/SKILL.md"

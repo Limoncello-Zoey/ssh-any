@@ -95,18 +95,23 @@ func run() error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(s)
 	}
+	input := bufio.NewReader(os.Stdin)
+	if len(os.Args) == 1 {
+		var err error
+		interfaces, *receiveDir, *commandFile, err = promptSetup(input, os.Stdout, s)
+		if err != nil || len(interfaces) == 0 {
+			return err
+		}
+		*serve = true
+	}
 	if *serve {
-		return runHost(s, *listen, *operatorKey, *approval, *lifetime, interfaces, uint16(*discoveryPort), *receiveDir, *commandFile)
+		return runHost(s, *listen, *operatorKey, *approval, *lifetime, interfaces, uint16(*discoveryPort), *receiveDir, *commandFile, input)
 	}
-	fmt.Printf("SSH-Any | %s (%s/%s) | %s | elevated=%t\n", s.Hostname, s.OS, s.Arch, s.User, s.Elevated)
-	for _, i := range s.Interfaces {
-		fmt.Printf("  %s: %s (%s) %v\n", i.Name, i.Link, link.Assess(i, netip.Addr{}), i.Addresses)
-	}
-	fmt.Println("No SSH service was started. Use -serve to start an authorized temporary host.")
+	fmt.Println("No SSH service was started. Use -status for system status or -serve for explicit configuration.")
 	return nil
 }
 
-func runHost(s status, listen, keyPath, approval string, lifetime time.Duration, interfaces []string, discoveryPort uint16, receiveDir, commandFile string) error {
+func runHost(s status, listen, keyPath, approval string, lifetime time.Duration, interfaces []string, discoveryPort uint16, receiveDir, commandFile string, input *bufio.Reader) error {
 	if s.Elevated {
 		return fmt.Errorf("refusing to start the temporary host with elevated privileges")
 	}
@@ -153,7 +158,6 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration,
 			return fmt.Errorf("open approved command catalog: %w", err)
 		}
 	}
-	input := bufio.NewReader(os.Stdin)
 	interactive := approval == ""
 	if interactive {
 		where := addr.String()
@@ -236,7 +240,7 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	}
-	if runtime.GOOS == "windows" && len(os.Args) == 1 {
+	if err != nil && runtime.GOOS == "windows" && len(os.Args) == 1 {
 		if s, statErr := os.Stdin.Stat(); statErr == nil && s.Mode()&os.ModeCharDevice != 0 {
 			fmt.Print("Press Enter to close...")
 			_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
