@@ -38,9 +38,11 @@ build() {
 for arch in amd64 arm64; do
     build linux "$arch" "resources/bin/sshany-node-linux-$arch" ./cmd/sshany-node
     build linux "$arch" "resources/bin/sshany-net-linux-$arch" ./cmd/sshany-net
+    build linux "$arch" "resources/bin/sshany-control-linux-$arch" ./cmd/sshany-control
 done
 build windows amd64 '启动-Windows-x64.exe' ./cmd/sshany-node
 build windows amd64 'resources/bin/sshany-net-windows-x64.exe' ./cmd/sshany-net
+build windows amd64 'resources/bin/sshany-control-windows-x64.exe' ./cmd/sshany-control
 
 for module in golang.org/x/crypto golang.org/x/sys; do
     dir=$(go list -m -f '{{.Dir}}' "$module")

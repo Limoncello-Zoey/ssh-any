@@ -12,5 +12,12 @@ SSH user: handover. The preview only accepts the sshany-probe command.
 Enter or Ctrl+C stops the host. The entry does not modify system SSH,
 firewall rules or network settings. Do not put private keys on this drive.
 
+To wait for a LAN interface instead of supplying an IP, run with
+-serve -interface NAME. Repeat -interface for each intended link. IPv4
+beacons are sent only while selected interfaces are ready and no current
+SSH session has acknowledged the run. IPv6 discovery is not yet enabled.
+The controller's discover_ssh_hosts action reports the actual receive
+interface. Beacons are not identity proof; compare fingerprints in person.
+
 Independent network observers are under resources/bin. Verify a media
 copy from its root with: sha256sum -c SHA256SUMS

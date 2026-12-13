@@ -13,12 +13,14 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	"golang.org/x/crypto/ssh"
 
+	"sshany/internal/discovery"
 	"sshany/internal/host"
 	"sshany/internal/link"
 )
@@ -60,9 +62,24 @@ func run() error {
 	operatorKey := flag.String("operator-key", "", "Ed25519 operator public key (default: resources/keys/operator.pub)")
 	approval := flag.String("approve-key", "", "operator fingerprint approved on this device; otherwise prompt")
 	lifetime := flag.Duration("lifetime", 30*time.Minute, "maximum time this host may run")
+	var interfaces []string
+	flag.Func("interface", "advertise on this interface when ready (repeatable)", func(name string) error {
+		if strings.TrimSpace(name) == "" || slices.Contains(interfaces, name) || len(interfaces) >= 8 {
+			return fmt.Errorf("select up to eight distinct interface names")
+		}
+		interfaces = append(interfaces, name)
+		return nil
+	})
+	discoveryPort := flag.Uint("discovery-port", discovery.Port, "UDP discovery port for selected interfaces")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments; see -help")
+	}
+	if *discoveryPort == 0 || *discoveryPort > 65535 {
+		return fmt.Errorf("discovery port out of range")
+	}
+	if len(interfaces) > 0 && (!*serve || *listen != "127.0.0.1:0") {
+		return fmt.Errorf("use -interface with -serve instead of -listen")
 	}
 	s, err := inspect()
 	if err != nil {
@@ -75,7 +92,7 @@ func run() error {
 		return json.NewEncoder(os.Stdout).Encode(s)
 	}
 	if *serve {
-		return runHost(s, *listen, *operatorKey, *approval, *lifetime)
+		return runHost(s, *listen, *operatorKey, *approval, *lifetime, interfaces, uint16(*discoveryPort))
 	}
 	fmt.Printf("SSH-Any | %s (%s/%s) | %s | elevated=%t\n", s.Hostname, s.OS, s.Arch, s.User, s.Elevated)
 	for _, i := range s.Interfaces {
@@ -85,7 +102,7 @@ func run() error {
 	return nil
 }
 
-func runHost(s status, listen, keyPath, approval string, lifetime time.Duration) error {
+func runHost(s status, listen, keyPath, approval string, lifetime time.Duration, interfaces []string, discoveryPort uint16) error {
 	if s.Elevated {
 		return fmt.Errorf("refusing to start the temporary host with elevated privileges")
 	}
@@ -128,7 +145,11 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration)
 	input := bufio.NewReader(os.Stdin)
 	interactive := approval == ""
 	if interactive {
-		fmt.Fprintf(os.Stderr, "Temporary SSH on %s, as %s, for up to %s.\nOperator: %s\nCompare it with the operator's public key. Type the full fingerprint to start: ", addr, s.User, lifetime, fingerprint)
+		where := addr.String()
+		if len(interfaces) > 0 {
+			where = strings.Join(interfaces, ", ")
+		}
+		fmt.Fprintf(os.Stderr, "Temporary SSH on %s, as %s, for up to %s.\nOperator: %s\nCompare it with the operator's public key. Type the full fingerprint to start: ", where, s.User, lifetime, fingerprint)
 		line, err := input.ReadString('\n')
 		if err != nil {
 			return fmt.Errorf("local approval was not provided")
@@ -143,21 +164,14 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration)
 	if err != nil {
 		return err
 	}
-	srv, err := host.Listen(addr, operator, append(probe, '\n'))
+	id, err := host.NewIdentity(operator, append(probe, '\n'))
 	if err != nil {
 		return fmt.Errorf("start temporary SSH host: %w", err)
 	}
-	defer srv.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, lifetime)
 	defer cancel()
-	if err := json.NewEncoder(os.Stdout).Encode(map[string]string{
-		"event": "listening", "address": srv.Addr().String(), "ssh_user": host.User,
-		"host_fingerprint": ssh.FingerprintSHA256(srv.HostKey()),
-	}); err != nil {
-		return err
-	}
 	if interactive {
 		fmt.Fprintln(os.Stderr, "Check the host fingerprint on the operator's screen. Press Enter here to stop.")
 		go func() {
@@ -165,6 +179,20 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration)
 				cancel()
 			}
 		}()
+	}
+	if len(interfaces) > 0 {
+		return advertise(ctx, id, s.Hostname, interfaces, discoveryPort, 0)
+	}
+	srv, err := id.Listen(addr)
+	if err != nil {
+		return fmt.Errorf("start temporary SSH host: %w", err)
+	}
+	defer srv.Close()
+	if err := json.NewEncoder(os.Stdout).Encode(map[string]string{
+		"event": "listening", "address": srv.Addr().String(), "ssh_user": host.User,
+		"host_fingerprint": ssh.FingerprintSHA256(srv.HostKey()), "nonce": id.Nonce(),
+	}); err != nil {
+		return err
 	}
 	return srv.Serve(ctx)
 }

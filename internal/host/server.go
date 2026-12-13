@@ -6,16 +6,19 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/ssh"
 )
 
 const User = "handover"
+const AckRequest = "sshany-ack"
 
 func ParseOperatorKey(data []byte) (ssh.PublicKey, error) {
 	data = bytes.TrimSpace(data)
@@ -31,16 +34,21 @@ func ParseOperatorKey(data []byte) (ssh.PublicKey, error) {
 
 type Server struct {
 	listener net.Listener
-	config   *ssh.ServerConfig
-	hostKey  ssh.PublicKey
-	probe    []byte
+	identity *Identity
 }
 
-// Listen binds only the selected local address; no wildcard is allowed.
-func Listen(address netip.AddrPort, operator ssh.PublicKey, probe []byte) (*Server, error) {
-	a := address.Addr().Unmap()
-	if !(a.IsLoopback() || a.IsGlobalUnicast() || a.IsLinkLocalUnicast()) || operator == nil || operator.Type() != ssh.KeyAlgoED25519 {
-		return nil, fmt.Errorf("a concrete unicast bind address and one Ed25519 operator key are required")
+type Identity struct {
+	config  *ssh.ServerConfig
+	hostKey ssh.PublicKey
+	probe   []byte
+	nonce   string
+	active  chan struct{}
+	acked   atomic.Bool
+}
+
+func NewIdentity(operator ssh.PublicKey, probe []byte) (*Identity, error) {
+	if operator == nil || operator.Type() != ssh.KeyAlgoED25519 {
+		return nil, fmt.Errorf("one Ed25519 operator key is required")
 	}
 	_, private, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -61,6 +69,31 @@ func Listen(address netip.AddrPort, operator ssh.PublicKey, probe []byte) (*Serv
 		},
 	}
 	config.AddHostKey(signer)
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return nil, err
+	}
+	return &Identity{config: config, hostKey: signer.PublicKey(), probe: bytes.Clone(probe), nonce: hex.EncodeToString(nonce[:]), active: make(chan struct{}, 1)}, nil
+}
+
+func (i *Identity) HostKey() ssh.PublicKey { return i.hostKey }
+func (i *Identity) Nonce() string          { return i.nonce }
+func (i *Identity) Acknowledged() bool     { return i.acked.Load() }
+
+func Listen(address netip.AddrPort, operator ssh.PublicKey, probe []byte) (*Server, error) {
+	i, err := NewIdentity(operator, probe)
+	if err != nil {
+		return nil, err
+	}
+	return i.Listen(address)
+}
+
+// Listen binds only the selected local address; no wildcard is allowed.
+func (i *Identity) Listen(address netip.AddrPort) (*Server, error) {
+	a := address.Addr().Unmap()
+	if !(a.IsLoopback() || a.IsGlobalUnicast() || a.IsLinkLocalUnicast()) {
+		return nil, fmt.Errorf("a concrete unicast bind address is required")
+	}
 	network := "tcp6"
 	if a.Is4() {
 		network = "tcp4"
@@ -69,10 +102,10 @@ func Listen(address netip.AddrPort, operator ssh.PublicKey, probe []byte) (*Serv
 	if err != nil {
 		return nil, err
 	}
-	return &Server{listener: l, config: config, hostKey: signer.PublicKey(), probe: bytes.Clone(probe)}, nil
+	return &Server{listener: l, identity: i}, nil
 }
 
-func (s *Server) HostKey() ssh.PublicKey { return s.hostKey }
+func (s *Server) HostKey() ssh.PublicKey { return s.identity.HostKey() }
 func (s *Server) Addr() net.Addr         { return s.listener.Addr() }
 func (s *Server) Close() error           { return s.listener.Close() }
 
@@ -87,7 +120,6 @@ func (s *Server) Serve(ctx context.Context) error {
 		workers.Wait()
 	}()
 	connections := make(chan struct{}, 8)
-	active := make(chan struct{}, 1)
 	for {
 		raw, err := s.listener.Accept()
 		if err != nil {
@@ -108,19 +140,33 @@ func (s *Server) Serve(ctx context.Context) error {
 			stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
 			defer stop()
 			_ = raw.SetDeadline(time.Now().Add(5 * time.Second))
-			conn, channels, requests, err := ssh.NewServerConn(raw, s.config)
+			conn, channels, requests, err := ssh.NewServerConn(raw, s.identity.config)
 			if err != nil {
 				return
 			}
 			select {
-			case active <- struct{}{}:
+			case s.identity.active <- struct{}{}:
 			default:
 				return
 			}
-			defer func() { <-active }()
+			defer func() {
+				s.identity.acked.Store(false)
+				<-s.identity.active
+			}()
 			_ = raw.SetDeadline(time.Time{})
-			go ssh.DiscardRequests(requests)
+			requestsDone := make(chan struct{})
+			go func() {
+				defer close(requestsDone)
+				for r := range requests {
+					accepted := r.Type == AckRequest && r.WantReply && string(r.Payload) == s.identity.nonce
+					if accepted {
+						s.identity.acked.Store(true)
+					}
+					_ = r.Reply(accepted, nil)
+				}
+			}()
 			s.handleChannels(conn, channels)
+			<-requestsDone
 		})
 	}
 }
@@ -158,7 +204,7 @@ func (s *Server) handleChannels(conn *ssh.ServerConn, channels <-chan ssh.NewCha
 					continue
 				}
 				if r.Reply(true, nil) == nil {
-					if _, err := ch.Write(s.probe); err == nil {
+					if _, err := ch.Write(s.identity.probe); err == nil {
 						_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{0}))
 					}
 				}

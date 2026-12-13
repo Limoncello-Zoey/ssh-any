@@ -97,6 +97,12 @@ func TestAuthorizedProbeAndCleanup(t *testing.T) {
 	if _, _, err := client.OpenChannel("direct-tcpip", nil); err == nil {
 		t.Fatal("unexpected forwarding")
 	}
+	if ok, _, err := client.SendRequest(AckRequest, true, []byte("old nonce")); err != nil || ok || srv.identity.Acknowledged() {
+		t.Fatalf("invalid acknowledgement accepted: %t %v", ok, err)
+	}
+	if ok, _, err := client.SendRequest(AckRequest, true, []byte(srv.identity.Nonce())); err != nil || !ok || !srv.identity.Acknowledged() {
+		t.Fatalf("valid acknowledgement rejected: %t %v", ok, err)
+	}
 	stop() // Close the open client, rejected session, and listening port.
 	select {
 	case err := <-done:
@@ -105,6 +111,9 @@ func TestAuthorizedProbeAndCleanup(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("shutdown did not finish")
+	}
+	if srv.identity.Acknowledged() {
+		t.Fatal("ended session retained acknowledgement")
 	}
 	if conn, err := net.DialTimeout("tcp", address, time.Second); err == nil {
 		conn.Close()

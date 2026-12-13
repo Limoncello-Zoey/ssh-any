@@ -1,6 +1,6 @@
 # SSH-Any 运行记忆
 
-2026-12-14 已验证 M1、M2、M3 和 M4a 发现传输。下一步 M4b：接入动态 SSH 监听、主机指纹配对和认证后确认停播。
+2026-12-14 已验证 M1、M2、M3、M4a 发现传输和 M4b 动态监听与 SSH 确认。下一步补齐原生上位机配对、手动接入与会话工具；复测热点发现闭环。
 
 - Windows 11 是上位机，WSL2 Ubuntu 用于开发，ARM64 树莓派通过 `ssh pi` 管理。管理前确认走无线，实验数据走各自的本地接口。
 - 树莓派的 `wifi-link-watchdog.service` 已屏蔽且未运行。`sshany-hotspot` 优先自动连接，原无线配置可回退。
@@ -11,7 +11,8 @@
 - Go 工具链在本机用户目录下（`~/.local/lib/sshany-toolchain/usr/lib/go-1.26/bin`），未系统安装。临时构建与本机测试日志不得提交。
 - 两只 U 盘有 `SSH-Any-M1` 诊断预览和 `SSH-Any-M3` 探针预览，非正式发行。三平台均从介质以普通用户启动临时 Host，验证审批、探针和退出清理。树莓派另观察到有线 `UP` 但无地址。
 - Windows 原生进程可绑定热点地址访问树莓派；WSL 路由不走该热点，不能替代 Windows 工具。系统 SSH 共存已验证，兼容接入和 Windows LAN 入站尚未验证。见 [SSH Host 验收](host-tests.md)。
-- `sshany-control discover_ssh_hosts` 已验证 Windows 真实接收接口：从树莓派热点收到 IPv4 测试广播；有线限定不收录同类无线报文。当前发现层不改变地址、不提供 IPv6 广播，未接入非测试 Host。
+- `sshany-control discover_ssh_hosts` 的 Windows 原生真实收包已在 M4a 通过，M4b 重试时新旧接收器均为空。暂以独立手动接入验证确认，不计为自动发现闭环。见 [网络矩阵](network-tests.md)。
+- `-serve -interface NAME` 仅在选定接口 IPv4 就绪后监听和广播。树莓派 VFAT 有 `SSH-Any-M4` 预览；Windows 绑定热点接口的 SSH 确认获响应，原连接继续可用，关闭后重置停播状态。有线只有 IPv6 链路本地或无地址时独立等待，IPv6 自动发现待评估。
 - 采用每次手动启动的便携模式，连接确认后停止广播，结束交接时清理。六个接口名称依开发文档。
 
 索引：[工作约定](../AGENTS.md) · [网络矩阵](network-tests.md) · [介质验收](media-tests.md) · [历史](history.md) · [原设计](../design-doc.md) · [开发接口](../develop-doc.md)
