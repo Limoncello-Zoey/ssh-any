@@ -57,3 +57,7 @@
 2026-12-14 CST 从树莓派 VFAT 上启动 M4 入口，WSL2 通过标准输入/输出调用 Windows 原生 `sshany-control.exe serve`。使用现场显示的地址、指纹和 nonce，手动配对、环境探针与会话确认均通过。报告记录接口 14 与实际 TCP 地址 `192.168.137.1` → `192.168.137.29`；有线接口因目标不在本地前缀被拒绝，错误主机指纹在握手时被拒绝，错误会话 ID 未发送确认。关闭工作进程输入后，SSH 会话释放，下位机暂停状态由 `true` 恢复为 `false`。管理默认路由和系统 SSH 状态不变。本轮没有依赖广播，不算 W01 或无线报文停发通过。
 
 `TestPairRequiresLiveSelectedPathAndIndependentIdentity` 覆盖发现结果的有效期、路径绑定和身份比较；`TestWorkerRejectsOutOfOrderCalls` 覆盖无配对连接、无会话确认以及请求格式错误。
+
+## W01 端到端实测
+
+M5 通过真实 Windows 热点的自动发现、配对、确认、命令和文件校验。独立窗口实测确认前收到广播、确认后停止、连接关闭后同一轮重新出现。详见 [Skill 验收](skill-tests.md)。不改写 M4b 的丢包记录；有线、无线重新入网和手机热点独立验收。

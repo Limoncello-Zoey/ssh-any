@@ -54,6 +54,11 @@ done
 install -m 755 media/launch-linux-x64.sh "$output/启动-Linux-x64.sh"
 install -m 755 media/launch-linux-arm64.sh "$output/启动-Linux-ARM64.sh"
 install -m 644 media/README.txt "$output/README.txt"
+skill="$output/resources/skill/ssh-any"
+mkdir -p -- "$skill/references" "$skill/scripts"
+install -m 644 host_skill/ssh-any/SKILL.md "$skill/SKILL.md"
+install -m 644 host_skill/ssh-any/references/controller.md "$skill/references/controller.md"
+install -m 644 host_skill/ssh-any/scripts/handover.mjs "$skill/scripts/handover.mjs"
 if [ -n "$go_license_dir" ]; then
     install -m 644 "$go_license_dir/LICENSE" "$output/resources/licenses/Go-LICENSE.txt"
     install -m 644 "$go_license_dir/PATENTS" "$output/resources/licenses/Go-PATENTS.txt"

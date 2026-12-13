@@ -1,0 +1,32 @@
+# Controller reference
+
+Use Node.js on the controller side for this helper. The node on the USB media does not need Node.js. When called from WSL2, use the absolute WSL path to the Windows `.exe`; the helper translates absolute Linux input paths with `wslpath` for that process.
+
+```json
+{
+  "controller": "/path/to/resources/bin/sshany-control-windows-x64.exe",
+  "interface": "selected interface name",
+  "mode": "manual",
+  "remote_address": "192.0.2.75:48901",
+  "confirmed_fingerprint": "SHA256:replace-with-the-fingerprint-read-from-the-node",
+  "nonce": "replace-with-the-nonce-read-from-the-node",
+  "operator_key": "/home/operator/.ssh/handover_key",
+  "commands": [{"command": "architecture", "timeout_sec": 10, "max_output_bytes": 2048}],
+  "files": [{"local_path": "/home/operator/input.bin", "remote_path": "handover/input.bin"}]
+}
+```
+
+`mode: "beacon"` selects a fresh result matching the confirmed fingerprint and nonce on the specified interface. Optionally set `remote_address` and `local_address` to disambiguate paths. `mode: "manual"` requires `remote_address`, and discovery results do not choose or change that endpoint. The report records the actual source and both TCP endpoints. `discovery_port` and `wait_seconds` are optional overrides for the discovery window.
+
+Each command names an entry in the device operator's `-command-file` catalog. `expected_exit_code` defaults to zero. Timeout or a different exit code stops the handover. Each file is written under `-receive-dir`; the parent must already exist. `timeout_seconds` for a file is optional. The helper returns a JSON report even when an action fails and exits nonzero for an incomplete handover.
+
+For direct tools, run `sshany-control serve` and write one JSON object per line. Each response echoes `id` and contains `result` or `error`. Keep the same process open and use the returned `session_id` in later requests. Closing standard input closes the authenticated session. Discovery is also available as a one-shot CLI subcommand.
+
+| `method` | `params` |
+| --- | --- |
+| `discover_ssh_hosts` | `interface`, optional `wait_seconds` and `discovery_port` |
+| `confirm_device_pairing` | `interface`, `remote_address`, `confirmed_fingerprint`, `nonce`, optional `local_address` and full discovery `candidate` |
+| `connect_and_probe` | `operator_key` |
+| `send_connection_ack` | `session_id` |
+| `run_remote_command` | `session_id`, `command`, `timeout_sec`, `max_output_bytes` |
+| `upload_file_and_verify` | `session_id`, `local_path`, `remote_path`, optional `timeout_seconds` |

@@ -1,6 +1,6 @@
 # SSH-Any 运行记忆
 
-2026-12-14 已验证 M1–M3、M4 动态监听和手动接入，以及 M5 命令与文件验证。下一步完成六工具 Skill；M4 自动发现闭环仍需实机复测。
+2026-12-14 已验证 M1–M5 的 Windows 热点主路径，六工具 Skill 完成自动和手动交接，停播与恢复实测通过。下一步 M6 异常恢复及 M7 独立链路和正式发行。
 
 - Windows 11 是上位机，WSL2 Ubuntu 用于开发，ARM64 树莓派通过 `ssh pi` 管理。管理前确认走无线，实验数据走各自的本地接口。
 - 树莓派的 `wifi-link-watchdog.service` 已屏蔽且未运行。`sshany-hotspot` 优先自动连接，原无线配置可回退。
@@ -16,6 +16,7 @@
 - `sshany-control.exe serve` 提供持久标准输入/输出会话。WSL 驱动 Windows 原生进程→树莓派的手动配对、探针、确认已验证；拒绝错误接口、指纹和会话。Windows 原生进程不依赖 WSL 的网络路由。
 - 同一已确认 SSH 会话中，`upload_file_and_verify` 已通过热点实机验证空文件、中文及空格路径、二进制及 32 MiB 文件。需下位机明确允许 `-receive-dir`（支持硬链接的本地文件系统）。见 [传输验收](transfer-tests.md)。
 - `run_remote_command` 仅运行下位机本地清单中的固定命令。热点实机验证分离输出、非零退出、截断、超时和原会话复用；Linux 与 Windows 本机进程清理通过。见 [命令验收](command-tests.md)。
+- 发行包包含 `host_skill/ssh-any` 的 Skill、参考和报告脚本。通过热点完整实测；M4b 的间歇广播空结果仍保留。见 [Skill 验收](skill-tests.md)。
 - 采用每次手动启动的便携模式，连接确认后停止广播，结束交接时清理。六个接口名称依开发文档。
 
 索引：[工作约定](../AGENTS.md) · [网络矩阵](network-tests.md) · [介质验收](media-tests.md) · [历史](history.md) · [原设计](../design-doc.md) · [开发接口](../develop-doc.md)

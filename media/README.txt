@@ -30,5 +30,8 @@ SSH session has acknowledged the run. IPv6 discovery is not yet enabled.
 The controller's discover_ssh_hosts action reports the actual receive
 interface. Beacons are not identity proof; compare fingerprints in person.
 
+The controller Skill is under resources/skill/ssh-any. Its reference
+describes all six tools and the optional Node.js handover report helper.
+
 Independent network observers are under resources/bin. Verify a media
 copy from its root with: sha256sum -c SHA256SUMS
