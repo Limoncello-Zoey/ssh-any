@@ -61,7 +61,7 @@ pin=$(ssh-keygen -lf "$work/operator.pub" | awk '{print $2}')
 printf 'Run %s, %s\n' "$run" "$(uname -sr)"
 in_ns "$tx" "$node_bin" -serve -interface tx-a -interface tx-b -operator-key "$work/operator.pub" \
     -approve-key "$pin" -receive-dir "$work/receive" -command-file "$work/catalog.json" \
-    -lifetime 80s </dev/null > "$work/host.jsonl" &
+    -lifetime 2m </dev/null > "$work/host.jsonl" &
 host=$!
 for ((i=0; i<50; i++)); do
     if [[ -f $work/host.jsonl && $(grep -c '"event":"listening"' "$work/host.jsonl") -ge 2 ]]; then break; fi
@@ -163,3 +163,83 @@ in_ns "$rx" "$controller" discover_ssh_hosts -interface rx-b -wait 3s > "$work/c
 ip netns exec "$rx" nft delete table ip sshany_test
 in_ns "$rx" "$controller" discover_ssh_hosts -interface rx-a -wait 3s > "$work/restored.json"
 node -e 'const a = require("node:assert/strict"); const [, b, r] = process.argv; const [other] = require(b).candidates; const [restored] = require(r).candidates; a.equal(other.nonce, restored.nonce); a.equal(other.host_fingerprint, restored.host_fingerprint); a.deepEqual(other.paths.map(p => p.interface), ["rx-b"]); a.deepEqual(restored.paths.map(p => p.interface), ["rx-a"]); console.log("Alternate link stayed discoverable; selected link rediscovered after removing filters")' "$work/control-path.json" "$work/restored.json"
+
+timeout 45s node --input-type=module - "$work" "$controller" "$handover" "$tx" "$rx" "$user" <<'NODE'
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+
+const [work, controller, helper, tx, rx, user] = process.argv.slice(2);
+const { handover } = await import(pathToFileURL(helper));
+const plan = JSON.parse(readFileSync(`${work}/rx-a.json`, 'utf8'));
+plan.files[0].remote_path = 'before-link-loss.bin';
+const events = () => readFileSync(`${work}/host.jsonl`, 'utf8').split('\n').slice(0, -1).map(JSON.parse);
+async function waitForEvent(start, predicate) {
+    for (let attempt = 0; attempt < 30; attempt++) {
+        if (events().slice(start).some(predicate)) return;
+        await sleep(100);
+    }
+    assert.fail('timed out waiting for Host event');
+}
+
+async function withController(test) {
+    const child = spawn('ip', ['netns', 'exec', rx, 'runuser', '-u', user, '--', controller, 'serve'],
+        { stdio: ['pipe', 'pipe', 'inherit'] });
+    const closed = new Promise((resolve, reject) => {
+        child.once('error', reject);
+        child.once('close', resolve);
+    });
+    const lines = createInterface({ input: child.stdout });
+    const reader = lines[Symbol.asyncIterator]();
+    let serial = 0;
+    async function call(method, params) {
+        const id = String(++serial);
+        child.stdin.write(JSON.stringify({ id, method, params }) + '\n');
+        const line = await reader.next();
+        assert.equal(line.done, false);
+        const reply = JSON.parse(line.value);
+        assert.equal(reply.id, id);
+        if (reply.error) throw new Error(reply.error);
+        return reply.result;
+    }
+    try {
+        return await test(call);
+    } finally {
+        child.stdin.end();
+        lines.close();
+        assert.equal(await closed, 0);
+    }
+}
+
+const old = await withController(async call => {
+    const start = events().length;
+    const report = await handover(plan, call);
+    assert.equal(report.handover_complete, true, report.error);
+    assert.equal(report.connection.path.interface, 'rx-a');
+    await waitForEvent(start, e => e.event === 'discovery_paused' && e.paused);
+    const session_id = report.connection.session_id;
+    execFileSync('ip', ['-n', tx, 'link', 'set', 'tx-a', 'down']);
+    assert.deepEqual((await call('discover_ssh_hosts', { interface: 'rx-a', wait_seconds: 4 })).candidates, []);
+    const change = events().slice(start);
+    assert.ok(change.some(e => e.event === 'path_removed' && e.interface === 'tx-a'));
+    assert.ok(change.some(e => e.event === 'discovery_paused' && !e.paused));
+    await assert.rejects(call('run_remote_command', { session_id, command: 'architecture', timeout_sec: 3, max_output_bytes: 2048 }));
+    console.log(`${new Date().toISOString()} Link down: listener withdrawn, acknowledged session unusable, no selected-link discovery`);
+    return report.connection;
+});
+execFileSync('ip', ['-n', tx, 'link', 'set', 'tx-a', 'up']);
+delete plan.remote_address;
+plan.files[0].remote_path = 'after-link-loss.bin';
+const recovered = await withController(call => handover(plan, call));
+assert.equal(recovered.handover_complete, true, recovered.error);
+assert.equal(recovered.connection.path.interface, 'rx-a');
+assert.notEqual(recovered.connection.session_id, old.session_id);
+assert.equal(recovered.acknowledgement.ack_sent, true);
+assert.equal(recovered.files[0].hash_matched, true);
+console.log(`${new Date().toISOString()} Link restored: ${recovered.connection.local_endpoint} -> ${recovered.connection.remote_endpoint}, new acknowledged session and matching SHA-256`);
+NODE
+cmp "$work/sample.bin" "$work/receive/before-link-loss.bin"
+cmp "$work/sample.bin" "$work/receive/after-link-loss.bin"
