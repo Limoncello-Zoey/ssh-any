@@ -21,6 +21,7 @@
 - SSH 保活请求无响应时释放旧会话并恢复可发现状态；Linux/Windows 原生回环用真实 SSH 模拟无响应已通过。物理断线恢复未验收。
 - `/mnt/e/SSH-Any-RC1` 和树莓派 VFAT 的 `SSH-Any-RC1` 分别校验 20 文件；默认交互启动、批准、监听、退出满足两只介质三平台验证。内含使用说明和兼容性矩阵，暂非正式发行。
 - M7c 实机有线恢复模拟中，Windows 原生 IPv4 与树莓派 IPv6-only 不互通，IPv4 双向发现为空。原生 IPv6 地址可在有线接口 21 手动完成 Windows→树莓派交接；未预配网络，非物理插拔。见 [网络矩阵](network-tests.md)。
+- M7e 反向有线在树莓派有线无地址时按设计等待。`scripts/watch-wired.sh` 与新版限时观察器已实机试跑，等待操作者配合采集实际插拔与断线重连。
 - 采用每次手动启动的便携模式，连接确认后停止广播，结束交接时清理。六个接口名称依开发文档。
 
 索引：[工作约定](../AGENTS.md) · [网络矩阵](network-tests.md) · [介质验收](media-tests.md) · [历史](history.md) · [原设计](../design-doc.md) · [开发接口](../develop-doc.md)

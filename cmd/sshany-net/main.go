@@ -21,9 +21,10 @@ func run() error {
 	id := flag.String("run-id", "", "shared experiment identifier")
 	once := flag.Bool("once", false, "print initial state and exit")
 	interval := flag.Duration("interval", 500*time.Millisecond, "time between observations")
+	duration := flag.Duration("duration", 0, "observation window (zero means until interrupted)")
 	flag.Parse()
-	if flag.NArg() != 0 || *interval < 50*time.Millisecond {
-		return fmt.Errorf("unexpected arguments or interval below 50ms")
+	if flag.NArg() != 0 || *interval < 50*time.Millisecond || *duration < 0 {
+		return fmt.Errorf("unexpected arguments, negative duration, or interval below 50ms")
 	}
 	var addr netip.Addr
 	if *peer != "" {
@@ -42,6 +43,11 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	if *duration > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, *duration)
+		defer cancel()
+	}
 	o := link.Observer{RunID: *id, Interface: *name, Peer: addr}
 	enc := json.NewEncoder(os.Stdout)
 	return o.Watch(ctx, *interval, *once, func(e link.Event) error { return enc.Encode(e) })

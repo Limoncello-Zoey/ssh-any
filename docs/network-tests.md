@@ -84,3 +84,17 @@ M5 通过真实 Windows 热点的自动发现、配对、确认、命令和文�
 ## M7d：Windows 到 WSL2 虚拟兼容
 
 2026-12-14 CST，`wslinfo --networking-mode` 报告 `mirrored`。WSL2 Linux x64 从 exFAT 候选包启动，显式绑定 `127.0.0.1`。Windows 原生控制器经 `virtual-loopback` 手动配对，实际 TCP 从 `127.0.0.1:63403` 到 `127.0.0.1:42099`，完成探针、确认、`uname -m` 和含中文及空格文件名的上传。两份文件独立 SHA-256 一致；测试 Host、端口和文件已清理。该模式不接受发现候选或非回环目标，也不作为自动回退；它只计入虚拟兼容。
+
+## M7e：反向有线复查和现场采集准备
+
+反向有线复试从 Windows 实体介质绑定原生 IPv6 链路本地监听，树莓派限定 `eth0`。试验中 `eth0` 为 `UP` 但没有地址，故在配对前返回 `waiting_for_address`。未连接、未分配地址、未回退到无线。此后 25 秒的只读观察没有捕捉到地址恢复，不改记为反向有线完成。
+
+物理插线先移除网线，保持 Wi-Fi 和无线 Tailscale 不变。上位机由 WSL2 运行下列脚本，两个观察程序需使用支持 `-duration` 的构建。脚本读网络状态并保存两端首样本、载波与地址变化、管理和外网复查。它只在双方启动时均记录断链后提示插线，不自行控制网卡。现场人员另记实际动作时间。若要测 E07，先保留有线会话，再重新观察拔出和插回对会话的影响。
+
+```bash
+SSHANY_WINDOWS_ETHERNET='以太网' SSHANY_WATCH_SECONDS=90 \
+bash scripts/watch-wired.sh /path/to/windows/sshany-net-windows-x64.exe \
+  pi /path/on/pi/sshany-net-linux-arm64 local/m7-wire-physical
+```
+
+实机试跑在已接线时正确拒绝将 `up/up` 用作插线前基线，两端观察器在窗口结束后退出，前后管理和上网检查一致。试跑不是物理插线记录。
