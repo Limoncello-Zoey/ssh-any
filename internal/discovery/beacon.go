@@ -36,7 +36,12 @@ type Path struct {
 	Index     int            `json:"interface_index"`
 	Local     netip.Addr     `json:"local_address"`
 	Remote    netip.AddrPort `json:"remote_address"`
+	FirstSeen time.Time      `json:"first_seen,omitzero"`
 	Seen      time.Time      `json:"seen,omitzero"`
+}
+
+func (p Path) sameEndpoint(other Path) bool {
+	return p.Index == other.Index && p.Interface == other.Interface && p.Local == other.Local && p.Remote == other.Remote
 }
 
 type Candidate struct {
@@ -82,7 +87,8 @@ func (c *catalog) add(b Beacon, p Path) {
 		c.devices[key] = d
 	}
 	for i, other := range d.Paths {
-		if p.Index == other.Index && p.Local == other.Local && p.Remote == other.Remote {
+		if p.sameEndpoint(other) {
+			p.FirstSeen = other.FirstSeen
 			d.Paths[i] = p
 			return
 		}
@@ -140,7 +146,7 @@ func inbound(all []link.Interface, index int, source netip.Addr, port uint16, na
 		}
 		for _, a := range i.Addresses {
 			if a.Addr().Is4() && source != a.Addr() && source != a.Masked().Addr() && source != BroadcastAddr(a) && a.Contains(source) {
-				out = append(out, Path{i.Name, i.Index, a.Addr(), netip.AddrPortFrom(source, port), now.UTC()})
+				out = append(out, Path{Interface: i.Name, Index: i.Index, Local: a.Addr(), Remote: netip.AddrPortFrom(source, port), FirstSeen: now.UTC(), Seen: now.UTC()})
 			}
 		}
 	}
@@ -208,7 +214,7 @@ func Discover(ctx context.Context, port uint16, iface string) ([]Candidate, erro
 	out := make([]Candidate, 0, len(c.devices))
 	for _, d := range c.devices {
 		d.Paths = slices.DeleteFunc(d.Paths, func(p Path) bool {
-			return !slices.ContainsFunc(inbound(current, p.Index, p.Remote.Addr(), p.Remote.Port(), p.Interface, p.Seen), func(item Path) bool { return p == item })
+			return !slices.ContainsFunc(inbound(current, p.Index, p.Remote.Addr(), p.Remote.Port(), p.Interface, p.Seen), p.sameEndpoint)
 		})
 		if len(d.Paths) > 0 {
 			out = append(out, *d)

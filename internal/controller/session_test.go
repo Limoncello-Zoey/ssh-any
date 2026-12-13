@@ -19,7 +19,7 @@ func TestPairRequiresLiveSelectedPathAndIndependentIdentity(t *testing.T) {
 		{Name: "wlan", Index: 14, Link: "up", Addresses: []netip.Prefix{netip.MustParsePrefix("192.168.137.1/24")}},
 		{Name: "wire", Index: 17, Link: "up", Addresses: []netip.Prefix{netip.MustParsePrefix("169.254.1.1/16")}},
 	}
-	p := discovery.Path{Interface: "wlan", Index: 14, Local: a, Remote: remote, Seen: now.Add(-time.Second)}
+	p := discovery.Path{Interface: "wlan", Index: 14, Local: a, Remote: remote, FirstSeen: now.Add(-2 * time.Second), Seen: now.Add(-time.Second)}
 	c := &discovery.Candidate{Pin: pin, Nonce: nonce, Paths: []discovery.Path{p}}
 	base := Selection{Interface: "wlan", Remote: remote, Pin: pin, Nonce: nonce, Candidate: c}
 	if got, err := selectPath(base, all, now); err != nil || got.Source != "beacon" || got.Path != p {

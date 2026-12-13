@@ -45,6 +45,32 @@ func TestPathCatalog(t *testing.T) {
 	}
 }
 
+func TestPathFirstSeenSurvivesRefreshUntilExpiry(t *testing.T) {
+	now := time.Now().UTC()
+	makePath := func(index int, at time.Time) Path {
+		return Path{Interface: "fixture", Index: index, Local: netip.MustParseAddr("192.0.2.1"), Remote: netip.MustParseAddrPort("192.0.2.2:49000"), FirstSeen: at, Seen: at}
+	}
+	c := catalog{devices: make(map[string]*Candidate)}
+	b := Beacon{Pin: "pin", Nonce: "nonce"}
+	c.add(b, makePath(1, now))
+	c.add(b, makePath(2, now.Add(time.Second)))
+	c.add(b, makePath(1, now.Add(2*time.Second)))
+	d := c.devices[b.Pin+"/"+b.Nonce]
+	if len(d.Paths) != 2 || !d.Paths[0].FirstSeen.Equal(now) || !d.Paths[0].Seen.Equal(now.Add(2*time.Second)) || !d.Paths[1].FirstSeen.Equal(now.Add(time.Second)) {
+		t.Fatalf("expected independent path timestamps: %+v", d.Paths)
+	}
+	c.expire(now.Add(TTL + time.Second))
+	if len(d.Paths) != 1 || d.Paths[0].Index != 1 {
+		t.Fatalf("expiry must use the last packet, not the first: %+v", d.Paths)
+	}
+	c.expire(now.Add(TTL + 2*time.Second))
+	newTime := now.Add(TTL + 3*time.Second)
+	c.add(b, makePath(1, newTime))
+	if got := c.devices[b.Pin+"/"+b.Nonce].Paths[0]; !got.FirstSeen.Equal(newTime) {
+		t.Fatalf("new observation inherited an expired timestamp: %+v", got)
+	}
+}
+
 func TestPhysicalBeacon(t *testing.T) {
 	iface := os.Getenv("SSHANY_TEST_BEACON_IFACE")
 	if iface == "" {

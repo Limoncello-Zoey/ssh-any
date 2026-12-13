@@ -93,11 +93,12 @@ func selectPath(s Selection, all []link.Interface, now time.Time) (Pairing, erro
 			if a.Is4() && (remote == discovery.BroadcastAddr(prefix) || (prefix.Bits() < 31 && remote == prefix.Masked().Addr())) {
 				continue
 			}
-			seen := time.Time{}
+			var firstSeen, seen time.Time
 			if c := s.Candidate; c != nil {
 				for _, p := range c.Paths {
 					age := now.Sub(p.Seen)
 					if p.Index == i.Index && p.Interface == i.Name && p.Local == a && p.Remote == s.Remote && age >= 0 && age < discovery.TTL {
+						firstSeen = p.FirstSeen
 						seen = p.Seen
 						break
 					}
@@ -106,7 +107,7 @@ func selectPath(s Selection, all []link.Interface, now time.Time) (Pairing, erro
 					continue
 				}
 			}
-			p := discovery.Path{Interface: i.Name, Index: i.Index, Local: a, Remote: s.Remote, Seen: seen}
+			p := discovery.Path{Interface: i.Name, Index: i.Index, Local: a, Remote: s.Remote, FirstSeen: firstSeen, Seen: seen}
 			if len(selected) == 0 || selected[len(selected)-1] != p {
 				selected = append(selected, p)
 			}

@@ -23,6 +23,7 @@
 - M7c 实机有线恢复模拟中，Windows 原生 IPv4 与树莓派 IPv6-only 不互通，IPv4 双向发现为空。原生 IPv6 地址可在有线接口 21 手动完成 Windows→树莓派交接；未预配网络，非物理插拔。见 [网络矩阵](network-tests.md)。
 - M7e 反向有线在树莓派有线无地址时按设计等待。`scripts/watch-wired.sh` 与新版限时观察器已实机试跑，等待操作者配合采集实际插拔与断线重连。
 - 两只实体 U 盘均已有 `SSH-Any-RC2`（各 29 文件独立校验、清单相同、密钥目录为空），包含分项验收附件。详见 [RC2 验证](rc2-media.md) 和 [验收进度](release-audit.md)。
+- RC2 后的发现工具每路径记录首、末收包时间；原生热点接收实测和缓存过期回归通过。
 - 采用每次手动启动的便携模式，连接确认后停止广播，结束交接时清理。六个接口名称依开发文档。
 
 索引：[工作约定](../AGENTS.md) · [网络矩阵](network-tests.md) · [介质验收](media-tests.md) · [历史](history.md) · [原设计](../design-doc.md) · [开发接口](../develop-doc.md)
