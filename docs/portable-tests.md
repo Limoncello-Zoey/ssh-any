@@ -33,3 +33,39 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 | M2/M3 | Standard OpenSSH terminal and commands in both physical roles, then Agent access and reconnect | Pending |
 | M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Independent Windows-to-Pi Ethernet and hotspot sessions passed. Reverse hotspot SSH passed with paced input on `1924181`; its repeat on `7873443` timed out. Physical start-before-insertion and same-run unplug/replug remain pending; simulated readdressing and reconnect passed separately in M5a. |
 | M5 | Phone hotspot, tested last; retain working phase 1 media | Pending |
+
+## Next field run: Ethernet before insertion and same-run recovery
+
+On December 14, 2026 (China Standard Time), the Pi NetworkManager journal
+recorded repeated `eth0` activation attempts, each starting a 45-second DHCPv4
+transaction and ending with `ip-config-unavailable`. The last observed failure
+was at 07:34:26. A link-local IPv6 address was usable during the earlier M5i run;
+the interface later had carrier but no address. This describes the Pi's native
+configuration, not a diagnosed defect in the cable or SSH. Do not add an address
+or alter autoconnect to obtain a passing sample.
+
+1. Keep the Pi's wireless management and Windows Internet path unchanged.
+   On both ends, start recording native carrier and addresses on the experimental
+   Ethernet before moving the cable. Use the same candidate throughout the run.
+2. With the cable unplugged, launch the Pi host with `-link wired` and approve
+   once. Record the displayed fingerprint and verify the host is waiting for a
+   usable address. Insert the cable and record carrier, address, discovery and
+   successful SSH as separate events. In the native Windows controller, check
+   `status` and then use `connect -link wired -wait 1m -fingerprint …`; do not
+   supply an address. If no usable address becomes available, record waiting or
+   timeout rather than trying on the wireless interface.
+3. Once connected, record the `RunID`, `Fingerprint`, `Link`, and `Route` from
+   controller `status` and issue a read-only command. Unplug the cable again,
+   leaving both applications running. Wait until the controller shows
+   `Connected:false` before reconnecting the cable; otherwise the sample cannot
+   prove recovery from a lost SSH connection.
+4. After carrier and addressing return, poll `status` for automatic recovery
+   without issuing another `connect`. If this fails, record it separately and
+   then try `rediscover`. A pass requires an Ethernet route, the same run ID
+   and fingerprint, and a new read-only command and OpenSSH session succeeding.
+   Record whether the native address changed; if not, this does not verify
+   physical readdressing. Run interrupted-command assertions separately from
+   this operator-driven timing test; M5a already covers no automatic replay.
+5. Disconnect, stop the host, remove the disposable key and verify both media
+   manifests plus the unchanged management path. No listener should remain
+   running while waiting for the operator's next response.

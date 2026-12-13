@@ -14,6 +14,7 @@
 - M5g 复验：Pi 有线载波有、原生地址无，`-link wired` 授权后保持等待；Windows 双种扫描未见该身份、有线限定接入超时，不回退热点。
 - M5i：随后 Pi `eth0` 自然取得 IPv6 链路本地地址；`7873443` Windows→Pi 经原生有线自动发现并核验身份，同会话多命令、Windows OpenSSH PTY、断开及清理通过。物理拔插、同一盘跨设备、手机热点仍待验。
 - M5j：Pi→Windows 有线复测时，Windows 本机验证原生有线 IPv6 和 IPv4 监听可达；树莓派报告等待地址并超时，复核 `eth0` 仍有载波但无地址，未进行反向终端测试。清理和清单校验通过，未改地址、路由或防火墙。下一步需用户配合，保持无线管理，协调物理拔插；同盘跨设备后再做手机热点。
+- 只读日志复核：`eth0` 原生配置反复开始 45 秒 DHCPv4 事务并以 `ip-config-unavailable` 失败；2026-12-14 07:34:26（北京时间）最后一次失败，未改配置。[二期有线现场步骤](portable-tests.md#next-field-run-ethernet-before-insertion-and-same-run-recovery) 分别记录首次插线、掉线、同身份自动恢复和手动重发现。
 - 本机 `/mnt/e` 为 exFAT。树莓派 `/media/zoey/5CB2-F83E` 为 VFAT，已实测普通用户执行脚本和 ARM64 程序。
 - M7h/W02：树莓派先安排本地恢复，断开无线后启动 RC3，实测等待地址、重加入原热点、Windows 发现并交接；恢复同一 IPv4，不计 W03。见 [网络矩阵](network-tests.md)。
 - M7i/W03、D03：树莓派网络命名空间实测改址后旧候选失效、新旧两路独立更新、两路均完成交接。`scripts/test-isolated-paths.sh` 可复跑。物理热点改址及双链路广播待实测。
