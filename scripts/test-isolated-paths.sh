@@ -61,7 +61,7 @@ pin=$(ssh-keygen -lf "$work/operator.pub" | awk '{print $2}')
 printf 'Run %s, %s\n' "$run" "$(uname -sr)"
 in_ns "$tx" "$node_bin" -serve -interface tx-a -interface tx-b -operator-key "$work/operator.pub" \
     -approve-key "$pin" -receive-dir "$work/receive" -command-file "$work/catalog.json" \
-    -lifetime 2m </dev/null > "$work/host.jsonl" &
+    -lifetime 3m </dev/null > "$work/host.jsonl" &
 host=$!
 for ((i=0; i<50; i++)); do
     if [[ -f $work/host.jsonl && $(grep -c '"event":"listening"' "$work/host.jsonl") -ge 2 ]]; then break; fi
@@ -243,3 +243,78 @@ console.log(`${new Date().toISOString()} Link restored: ${recovered.connection.l
 NODE
 cmp "$work/sample.bin" "$work/receive/before-link-loss.bin"
 cmp "$work/sample.bin" "$work/receive/after-link-loss.bin"
+
+# Keep the selected link up and give both ends incompatible IPv4 prefixes.
+ip -n "$rx" addr del 192.0.2.1/24 dev rx-a
+ip -n "$rx" addr add 203.0.113.1/24 dev rx-a
+in_ns "$rx" "$controller" discover_ssh_hosts -interface rx-a -wait 3s > "$work/wrong-prefix.json"
+node --input-type=module - "$work" <<'NODE' | in_ns "$rx" "$controller" serve > "$work/wrong-prefix-pairing.json"
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const work = process.argv[2];
+const read = name => JSON.parse(readFileSync(`${work}/${name}`, 'utf8'));
+assert.deepEqual(read('wrong-prefix.json').candidates, []);
+const [device] = read('restored.json').candidates;
+console.log(JSON.stringify({ id:'prefix', method:'confirm_device_pairing', params:{
+    interface:'rx-a', remote_address:device.paths[0].remote_address,
+    confirmed_fingerprint:device.host_fingerprint, nonce:device.nonce,
+} }));
+NODE
+node -e 'const a = require("node:assert/strict"); const r = require(process.argv[1]); a.equal(r.id,"prefix"); a.match(r.error,/interface "rx-a": peer_outside_local_prefix/); a.equal(r.result,undefined); console.log(`Incompatible IPv4: ${r.error}`)' "$work/wrong-prefix-pairing.json"
+
+# Remove every non-loopback IPv4 address in both lab namespaces.
+ip -n "$rx" addr del 203.0.113.1/24 dev rx-a
+ip -n "$rx" addr del 198.51.100.1/24 dev rx-b
+ip -n "$tx" addr del 192.0.2.3/24 dev tx-a
+ip -n "$tx" addr del 198.51.100.2/24 dev tx-b
+for side in "$tx" "$rx"; do
+    ip -n "$side" -j address show > "$work/$side.addresses.json"
+    node -e 'const a = require("node:assert/strict"); const links = require(process.argv[1]).filter(i=>i.ifname!=="lo"); a.equal(links.length,2); for (const i of links) {a.ok(i.flags.includes("LOWER_UP")); a.ok(i.addr_info.length); a.ok(i.addr_info.every(p=>p.family==="inet6"&&p.scope==="link"&&!p.tentative));}' "$work/$side.addresses.json"
+done
+for side in tx rx; do
+    ns=$run-$side
+    in_ns "$ns" "$controller" discover_ssh_hosts -interface "$side-a" -wait 3s > "$work/$side.ipv6-discovery.json"
+    node -e 'require("node:assert/strict").deepEqual(require(process.argv[1]).candidates,[])' "$work/$side.ipv6-discovery.json"
+done
+node --input-type=module - "$work" <<'NODE'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const events = readFileSync(`${process.argv[2]}/host.jsonl`, 'utf8').split('\n').slice(0,-1).map(JSON.parse);
+for (const iface of ['tx-a', 'tx-b']) {
+    const states = events.filter(e => e.event === 'network' && e.interface === iface);
+    assert.equal(states.at(-1).condition, 'ipv6_link_local_only');
+}
+console.log('IPv6-only: adaptive node waiting for IPv4; no automatic candidates in either direction');
+NODE
+
+for serving in tx rx; do
+    if [[ $serving = tx ]]; then receiving=rx; else receiving=tx; fi
+    peer=$(node -e 'const [,file,iface]=process.argv; console.log(require(file).find(i=>i.ifname===iface).addr_info[0].local)' "$work/$run-$serving.addresses.json" "$serving-a")
+    install -d -o "$user" -m 700 "$work/receive-ipv6-$serving"
+    in_ns "$run-$serving" "$node_bin" -serve -listen "[$peer%$serving-a]:0" -operator-key "$work/operator.pub" \
+        -approve-key "$pin" -receive-dir "$work/receive-ipv6-$serving" -command-file "$work/catalog.json" \
+        -lifetime 30s </dev/null > "$work/$serving.ipv6-host.jsonl" &
+    ipv6_host=$!
+    for ((i=0; i<50; i++)); do
+        if grep -q '"event":"listening"' "$work/$serving.ipv6-host.jsonl" 2>/dev/null; then break; fi
+        kill -0 "$ipv6_host"
+        sleep .1
+    done
+    node --input-type=module - "$work" "$serving" "$receiving" "$controller" "$peer" > "$work/$serving.ipv6-plan.json" <<'NODE'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const [work, serving, receiving, controller, peer] = process.argv.slice(2);
+const events = readFileSync(`${work}/${serving}.ipv6-host.jsonl`, 'utf8').split('\n').slice(0,-1).map(JSON.parse);
+const host = events.find(e=>e.event==='listening');
+assert.ok(host.address.startsWith(`[${peer}%${serving}-a]:`));
+console.log(JSON.stringify({controller, mode:'manual', interface:`${receiving}-a`,
+    remote_address:`[${peer}]:${host.address.split(']:')[1]}`, confirmed_fingerprint:host.host_fingerprint,
+    nonce:host.nonce, operator_key:`${work}/operator`, wait_seconds:2,
+    commands:[{command:'architecture'}],
+    files:[{local_path:`${work}/sample.bin`,remote_path:`${serving}-ipv6.bin`}],
+}));
+NODE
+    in_ns "$run-$receiving" node "$handover" "$work/$serving.ipv6-plan.json" > "$work/$serving.ipv6-report.json"
+    cmp "$work/sample.bin" "$work/receive-ipv6-$serving/$serving-ipv6.bin"
+    node -e 'const a=require("node:assert/strict");const [,file,iface]=process.argv;const r=require(file);a.equal(r.handover_complete,true);a.deepEqual(r.discovery.candidates,[]);a.equal(r.connection.path.interface,iface);a.ok(r.connection.remote_endpoint.startsWith("[fe80:"));a.ok(r.connection.remote_endpoint.includes(`%${iface}]`));a.equal(r.files[0].hash_matched,true);console.log(`IPv6 manual: ${r.connection.local_endpoint} -> ${r.connection.remote_endpoint}, SHA-256 matched`)' "$work/$serving.ipv6-report.json" "$receiving-a"
+done
