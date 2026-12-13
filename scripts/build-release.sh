@@ -42,6 +42,13 @@ done
 build windows amd64 '启动-Windows-x64.exe' ./cmd/sshany-node
 build windows amd64 'resources/bin/sshany-net-windows-x64.exe' ./cmd/sshany-net
 
+for module in golang.org/x/crypto golang.org/x/sys; do
+    dir=$(go list -m -f '{{.Dir}}' "$module")
+    name=${module##*/}
+    install -m 644 "$dir/LICENSE" "$output/resources/licenses/$name-LICENSE.txt"
+    install -m 644 "$dir/PATENTS" "$output/resources/licenses/$name-PATENTS.txt"
+done
+
 install -m 755 media/launch-linux-x64.sh "$output/启动-Linux-x64.sh"
 install -m 755 media/launch-linux-arm64.sh "$output/启动-Linux-ARM64.sh"
 install -m 644 media/README.txt "$output/README.txt"

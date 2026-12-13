@@ -2,14 +2,24 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
+	"os/signal"
 	"os/user"
+	"path/filepath"
 	"runtime"
+	"strings"
+	"syscall"
+	"time"
 
+	"golang.org/x/crypto/ssh"
+
+	"sshany/internal/host"
 	"sshany/internal/link"
 )
 
@@ -45,6 +55,11 @@ func inspect() (status, error) {
 
 func run() error {
 	statusOnly := flag.Bool("status", false, "print system and interface status as JSON; do not start SSH")
+	serve := flag.Bool("serve", false, "start a temporary SSH host after local approval")
+	listen := flag.String("listen", "127.0.0.1:0", "specific local IP and port (port 0 chooses a free port)")
+	operatorKey := flag.String("operator-key", "", "Ed25519 operator public key (default: resources/keys/operator.pub)")
+	approval := flag.String("approve-key", "", "operator fingerprint approved on this device; otherwise prompt")
+	lifetime := flag.Duration("lifetime", 30*time.Minute, "maximum time this host may run")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments; see -help")
@@ -54,14 +69,104 @@ func run() error {
 		return err
 	}
 	if *statusOnly {
+		if *serve {
+			return fmt.Errorf("-status and -serve are mutually exclusive")
+		}
 		return json.NewEncoder(os.Stdout).Encode(s)
+	}
+	if *serve {
+		return runHost(s, *listen, *operatorKey, *approval, *lifetime)
 	}
 	fmt.Printf("SSH-Any | %s (%s/%s) | %s | elevated=%t\n", s.Hostname, s.OS, s.Arch, s.User, s.Elevated)
 	for _, i := range s.Interfaces {
 		fmt.Printf("  %s: %s (%s) %v\n", i.Name, i.Link, link.Assess(i, netip.Addr{}), i.Addresses)
 	}
-	fmt.Println("Diagnostic preview only. No SSH service was started or modified.")
+	fmt.Println("No SSH service was started. Use -serve to start an authorized temporary host.")
 	return nil
+}
+
+func runHost(s status, listen, keyPath, approval string, lifetime time.Duration) error {
+	if s.Elevated {
+		return fmt.Errorf("refusing to start the temporary host with elevated privileges")
+	}
+	addr, err := netip.ParseAddrPort(listen)
+	if err != nil {
+		return fmt.Errorf("-listen requires a local IP:port: %w", err)
+	}
+	if lifetime <= 0 || lifetime > 8*time.Hour {
+		return fmt.Errorf("-lifetime must be positive and at most 8h")
+	}
+	if keyPath == "" {
+		root := filepath.Dir(s.Executable)
+		if runtime.GOOS == "linux" {
+			root = filepath.Join(root, "..", "..")
+		}
+		keyPath = filepath.Join(root, "resources", "keys", "operator.pub")
+	}
+	const maxKeyFile = 4096
+	info, err := os.Stat(keyPath)
+	if err != nil {
+		return fmt.Errorf("read operator public key: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxKeyFile {
+		return fmt.Errorf("operator key must be a regular public key file no larger than %d bytes", maxKeyFile)
+	}
+	f, err := os.Open(keyPath)
+	if err != nil {
+		return err
+	}
+	keyBytes, err := io.ReadAll(io.LimitReader(f, maxKeyFile+1))
+	_ = f.Close()
+	if err != nil || len(keyBytes) > maxKeyFile {
+		return fmt.Errorf("could not read operator public key")
+	}
+	operator, err := host.ParseOperatorKey(keyBytes)
+	if err != nil {
+		return err
+	}
+	fingerprint := ssh.FingerprintSHA256(operator)
+	input := bufio.NewReader(os.Stdin)
+	interactive := approval == ""
+	if interactive {
+		fmt.Fprintf(os.Stderr, "Temporary SSH on %s, as %s, for up to %s.\nOperator: %s\nCompare it with the operator's public key. Type the full fingerprint to start: ", addr, s.User, lifetime, fingerprint)
+		line, err := input.ReadString('\n')
+		if err != nil {
+			return fmt.Errorf("local approval was not provided")
+		}
+		approval = strings.TrimSpace(line)
+	}
+	if approval != fingerprint {
+		return fmt.Errorf("operator fingerprint not approved; no SSH service started")
+	}
+	// The remote probe omits the executable path and unrelated local interfaces.
+	probe, err := json.Marshal(map[string]any{"os": s.OS, "arch": s.Arch, "user": s.User, "hostname": s.Hostname, "elevated": s.Elevated})
+	if err != nil {
+		return err
+	}
+	srv, err := host.Listen(addr, operator, append(probe, '\n'))
+	if err != nil {
+		return fmt.Errorf("start temporary SSH host: %w", err)
+	}
+	defer srv.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, lifetime)
+	defer cancel()
+	if err := json.NewEncoder(os.Stdout).Encode(map[string]string{
+		"event": "listening", "address": srv.Addr().String(), "ssh_user": host.User,
+		"host_fingerprint": ssh.FingerprintSHA256(srv.HostKey()),
+	}); err != nil {
+		return err
+	}
+	if interactive {
+		fmt.Fprintln(os.Stderr, "Check the host fingerprint on the operator's screen. Press Enter here to stop.")
+		go func() {
+			if _, err := input.ReadString('\n'); err == nil {
+				cancel()
+			}
+		}()
+	}
+	return srv.Serve(ctx)
 }
 
 func main() {

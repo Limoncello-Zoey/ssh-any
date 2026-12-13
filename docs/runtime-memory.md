@@ -1,6 +1,6 @@
 # SSH-Any 运行记忆
 
-2026-12-14 已验证 M2 只读观察器和 M1 三平台诊断入口。下一步 M3：单次会话、普通用户、公开密钥授权的独立 SSH Host 与退出清理。
+2026-12-14 已验证 M1、M2、M3。下一步 M4：独立发现有线和热点路径，核对主机指纹，认证后确认停播并处理地址变化。
 
 - Windows 11 是上位机，WSL2 Ubuntu 用于开发，ARM64 树莓派通过 `ssh pi` 管理。管理前确认走无线，实验数据走各自的本地接口。
 - 树莓派的 `wifi-link-watchdog.service` 已屏蔽且未运行。`sshany-hotspot` 优先自动连接，原无线配置可回退。
@@ -9,7 +9,8 @@
 - 无线收到 UDP 测试广播及系统 SSH 服务标识。裸线场景与完整产品交接待验收。
 - `cmd/sshany-net` 已在 Windows x64、WSL2 Linux x64 和树莓派 Linux ARM64 运行。裸线重建通过树莓派有线管理状态模拟，两端观察到断开与恢复；无配置变更，只有 Windows 有线侧有 IPv4，树莓派有线侧只有 IPv6 链路本地。真实拔插、会话重连未验收。
 - Go 工具链在本机用户目录下（`~/.local/lib/sshany-toolchain/usr/lib/go-1.26/bin`），未系统安装。临时构建与本机测试日志不得提交。
-- 两只实体 U 盘各有 `SSH-Any-M1` 诊断预览，校验一致。Windows x64、WSL2 x64、树莓派 ARM64 均从介质以普通用户实际启动；还未启动产品 SSH。树莓派在本轮另观察到有线 `UP` 但无地址。
+- 两只 U 盘有 `SSH-Any-M1` 诊断预览和 `SSH-Any-M3` 探针预览，非正式发行。三平台均从介质以普通用户启动临时 Host，验证审批、探针和退出清理。树莓派另观察到有线 `UP` 但无地址。
+- Windows 原生进程可绑定热点地址访问树莓派；WSL 路由不走该热点，不能替代 Windows 工具。系统 SSH 共存已验证，兼容接入和 Windows LAN 入站尚未验证。见 [SSH Host 验收](host-tests.md)。
 - 采用每次手动启动的便携模式，连接确认后停止广播，结束交接时清理。六个接口名称依开发文档。
 
 索引：[工作约定](../AGENTS.md) · [网络矩阵](network-tests.md) · [介质验收](media-tests.md) · [历史](history.md) · [原设计](../design-doc.md) · [开发接口](../develop-doc.md)
