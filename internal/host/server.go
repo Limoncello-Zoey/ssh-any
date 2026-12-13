@@ -17,6 +17,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"sshany/internal/command"
 	"sshany/internal/transfer"
 )
 
@@ -44,6 +45,7 @@ type Identity struct {
 	config    *ssh.ServerConfig
 	hostKey   ssh.PublicKey
 	probe     []byte
+	commands  command.Catalog
 	nonce     string
 	active    chan struct{}
 	acked     atomic.Bool
@@ -87,6 +89,8 @@ func (i *Identity) Acknowledged() bool     { return i.acked.Load() }
 
 // SetReceiveDirectory is called before the identity starts listening.
 func (i *Identity) SetReceiveDirectory(root *os.Root) { i.receive = root }
+
+func (i *Identity) SetCommands(c command.Catalog) { i.commands = c }
 
 func Listen(address netip.AddrPort, operator ssh.PublicKey, probe []byte) (*Server, error) {
 	i, err := NewIdentity(operator, probe)
@@ -207,6 +211,13 @@ func (s *Server) handleChannels(conn *ssh.ServerConn, channels <-chan ssh.NewCha
 			defer ch.Close()
 			for r := range reqs {
 				var exec struct{ Command string }
+				if r.Type == "subsystem" && ssh.Unmarshal(r.Payload, &exec) == nil && exec.Command == command.Subsystem {
+					ok := len(s.identity.commands) != 0 && s.identity.Acknowledged()
+					if r.Reply(ok, nil) == nil && ok {
+						s.identity.commands.Serve(ch)
+					}
+					return
+				}
 				if r.Type == "subsystem" && ssh.Unmarshal(r.Payload, &exec) == nil && exec.Command == transfer.Subsystem {
 					id := s.identity
 					if id.receive == nil || !id.Acknowledged() || !id.uploading.CompareAndSwap(false, true) {

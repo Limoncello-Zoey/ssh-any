@@ -8,7 +8,7 @@ operator's Ed25519 public key at resources/keys/operator.pub, then run the
 entry from a terminal with -serve -listen LOCAL_IP:PORT as a normal user.
 The device operator must compare and approve the public key fingerprint.
 The controller must verify the displayed host fingerprint independently.
-SSH user: handover. The preview only accepts the sshany-probe command.
+SSH user: handover. The basic session accepts the sshany-probe command.
 Enter or Ctrl+C stops the host. The entry does not modify system SSH,
 firewall rules or network settings. Do not put private keys on this drive.
 
@@ -17,6 +17,11 @@ To allow verified uploads, select an existing local receive directory with
 that directory, using relative paths and existing subdirectories. Target
 files are never overwritten. Use a filesystem with hard-link support,
 such as NTFS or ext4, for the receive directory.
+
+For verification commands, supply -command-file with a locally reviewed
+JSON catalog, e.g. {"architecture":["/usr/bin/uname","-m"]} on Linux.
+The catalog maps each approved name to an absolute executable and fixed
+arguments. Remote requests choose the name, not the executable or arguments.
 
 To wait for a LAN interface instead of supplying an IP, run with
 -serve -interface NAME. Repeat -interface for each intended link. IPv4

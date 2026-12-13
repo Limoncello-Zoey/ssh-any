@@ -20,6 +20,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"sshany/internal/command"
 	"sshany/internal/discovery"
 	"sshany/internal/host"
 	"sshany/internal/link"
@@ -63,6 +64,7 @@ func run() error {
 	approval := flag.String("approve-key", "", "operator fingerprint approved on this device; otherwise prompt")
 	lifetime := flag.Duration("lifetime", 30*time.Minute, "maximum time this host may run")
 	receiveDir := flag.String("receive-dir", "", "locally approved directory for uploads after SSH acknowledgement")
+	commandFile := flag.String("command-file", "", "local JSON catalog of approved verification commands")
 	var interfaces []string
 	flag.Func("interface", "advertise on this interface when ready (repeatable)", func(name string) error {
 		if strings.TrimSpace(name) == "" || slices.Contains(interfaces, name) || len(interfaces) >= 8 {
@@ -93,7 +95,7 @@ func run() error {
 		return json.NewEncoder(os.Stdout).Encode(s)
 	}
 	if *serve {
-		return runHost(s, *listen, *operatorKey, *approval, *lifetime, interfaces, uint16(*discoveryPort), *receiveDir)
+		return runHost(s, *listen, *operatorKey, *approval, *lifetime, interfaces, uint16(*discoveryPort), *receiveDir, *commandFile)
 	}
 	fmt.Printf("SSH-Any | %s (%s/%s) | %s | elevated=%t\n", s.Hostname, s.OS, s.Arch, s.User, s.Elevated)
 	for _, i := range s.Interfaces {
@@ -103,7 +105,7 @@ func run() error {
 	return nil
 }
 
-func runHost(s status, listen, keyPath, approval string, lifetime time.Duration, interfaces []string, discoveryPort uint16, receiveDir string) error {
+func runHost(s status, listen, keyPath, approval string, lifetime time.Duration, interfaces []string, discoveryPort uint16, receiveDir, commandFile string) error {
 	if s.Elevated {
 		return fmt.Errorf("refusing to start the temporary host with elevated privileges")
 	}
@@ -143,6 +145,13 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration,
 		return err
 	}
 	fingerprint := ssh.FingerprintSHA256(operator)
+	var commands command.Catalog
+	if commandFile != "" {
+		commands, err = command.Load(commandFile)
+		if err != nil {
+			return fmt.Errorf("open approved command catalog: %w", err)
+		}
+	}
 	input := bufio.NewReader(os.Stdin)
 	interactive := approval == ""
 	if interactive {
@@ -152,6 +161,14 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration,
 		}
 		if receiveDir != "" {
 			fmt.Fprintf(os.Stderr, "This run allows verified uploads under %q.\n", receiveDir)
+		}
+		if len(commands) != 0 {
+			names := make([]string, 0, len(commands))
+			for name := range commands {
+				names = append(names, name)
+			}
+			slices.Sort(names)
+			fmt.Fprintf(os.Stderr, "This run allows local catalog commands %s from %q.\n", strings.Join(names, ", "), commandFile)
 		}
 		fmt.Fprintf(os.Stderr, "Temporary SSH on %s, as %s, for up to %s.\nOperator: %s\nCompare it with the operator's public key. Type the full fingerprint to start: ", where, s.User, lifetime, fingerprint)
 		line, err := input.ReadString('\n')
@@ -172,6 +189,7 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration,
 	if err != nil {
 		return fmt.Errorf("start temporary SSH host: %w", err)
 	}
+	id.SetCommands(commands)
 	if receiveDir != "" {
 		root, err := os.OpenRoot(receiveDir)
 		if err != nil {

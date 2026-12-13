@@ -8,6 +8,7 @@ import (
 	"io"
 	"time"
 
+	"sshany/internal/command"
 	"sshany/internal/controller"
 	"sshany/internal/discovery"
 )
@@ -136,6 +137,23 @@ func (w *worker) dispatch(q request) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"ack_sent": true, "session_id": p.SessionID, "nonce": w.pairing.Nonce}, nil
+	case "run_remote_command":
+		var p struct {
+			SessionID string `json:"session_id"`
+			command.Request
+		}
+		if err := json.Unmarshal(q.Params, &p); err != nil {
+			return nil, err
+		}
+		if w.session == nil || p.SessionID != w.session.ID() {
+			return nil, fmt.Errorf("no matching authenticated session in this worker")
+		}
+		if err := p.Request.Validate(); err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(p.Timeout+5)*time.Second)
+		defer cancel()
+		return w.session.Run(ctx, p.Request)
 	case "upload_file_and_verify":
 		var p struct {
 			SessionID string `json:"session_id"`
