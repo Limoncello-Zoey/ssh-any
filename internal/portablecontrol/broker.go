@@ -77,11 +77,20 @@ type broker struct {
 	autoRecover      bool
 }
 
-func Serve(ctx context.Context, home string, address netip.AddrPort, mode portablelan.Mode, wait time.Duration, pin string, ready func() error) error {
+func Serve(ctx context.Context, home string, address netip.AddrPort, mode portablelan.Mode, wait time.Duration, pin string, ready func() error) (result error) {
 	dir := Directory(home)
-	if err := operator.CheckPrivateDirectory(dir); err != nil {
+	lease, err := acquireSession(dir)
+	if err != nil {
 		return err
 	}
+	defer lease.Close()
+	if err := removeSession(dir); err != nil {
+		return err
+	}
+	if err := operator.CreatePrivateDirectory(dir); err != nil {
+		return err
+	}
+	defer func() { result = errors.Join(result, removeSession(dir)) }()
 	signer, err := operator.Load(home)
 	if err != nil {
 		return err

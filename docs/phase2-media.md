@@ -8,7 +8,7 @@ packages. The manifest SHA-256 is
 
 | Location | Result |
 | --- | --- |
-| `dist/phase2-m5-b7a306b` | Clean-source build; all 17 manifest entries verified. |
+| `dist/phase2-m5-b7a306b` | Clean-source build; all 18 manifest entries verified. |
 | `E:\SSH-Any-Phase2-RC-b7a306b` (exFAT; WSL `/mnt/e/SSH-Any-Phase2-RC-b7a306b`) | Verified directly from the flash drive before and after smoke tests; no extra files or test key remain. |
 | `E:\SSH-Any-Phase1` | Independent checksum verification passed; the phase 1 manifest still matches `docs/phase1-media.md`. |
 | Raspberry Pi flash drive | Not reached. The device was offline in Tailscale, so neither its phase 1 copy nor the phase 2 candidate was touched. |

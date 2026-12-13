@@ -109,7 +109,7 @@ func execute(ctx context.Context, home string, args []string, in io.Reader, out,
 		if err != nil {
 			_, _ = fmt.Fprintln(out, err)
 		}
-		return 0, errors.Join(err, os.RemoveAll(dir))
+		return 0, err
 	case "connect":
 		if err := portablecontrol.CheckFingerprint(pin); err != nil {
 			return 0, err
@@ -163,6 +163,15 @@ func execute(ctx context.Context, home string, args []string, in io.Reader, out,
 		}
 		return errors.New("unknown result frame")
 	})
+	if err != nil && (action == "status" || action == "disconnect") {
+		cleared, clearErr := portablecontrol.ClearStale(home)
+		if cleared {
+			return 0, json.NewEncoder(out).Encode(portablecontrol.Status{})
+		}
+		if clearErr != nil {
+			err = errors.Join(err, clearErr)
+		}
+	}
 	if action == "disconnect" && err == nil {
 		for {
 			if _, e := os.Lstat(dir); errors.Is(e, os.ErrNotExist) {
@@ -183,18 +192,6 @@ func start(ctx context.Context, home string, address netip.AddrPort, mode portab
 	if err := operator.CheckPrivateDirectory(filepath.Dir(dir)); err != nil {
 		return fmt.Errorf("initialize the operator key first: %w", err)
 	}
-	if err := operator.CreatePrivateDirectory(dir); err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return errors.New("a session already exists; use status, rediscover, or disconnect")
-		}
-		return err
-	}
-	ready := false
-	defer func() {
-		if !ready {
-			_ = os.RemoveAll(dir)
-		}
-	}()
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -224,7 +221,6 @@ func start(ctx context.Context, home string, address netip.AddrPort, mode portab
 	select {
 	case msg := <-first:
 		if msg == "ready" {
-			ready = true
 			_ = cmd.Process.Release()
 			return nil
 		}

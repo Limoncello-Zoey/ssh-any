@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -142,5 +143,53 @@ func TestControllerAcrossProcesses(t *testing.T) {
 	}
 	if status("status").Connected {
 		t.Fatal("disconnect left active state")
+	}
+	// Launch the same broker as a directly tracked child so the test can kill it
+	// without allowing its normal deferred cleanup to run.
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	pin := ssh.FingerprintSHA256(id.HostKey())
+	broker := exec.CommandContext(ctx, binary, "_broker", "-address", second, "-fingerprint", pin)
+	startup, err := broker.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := broker.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waited := false
+	defer func() {
+		if !waited {
+			cancel()
+			_ = broker.Wait()
+		}
+	}()
+	line, err := bufio.NewReader(startup).ReadString('\n')
+	if err != nil || strings.TrimSpace(line) != "ready" {
+		t.Fatalf("broker startup: %q %v", line, err)
+	}
+	if _, stderr, code := call("", "connect", "-address", second, "-fingerprint", pin); code == 0 || !strings.Contains(stderr, "active") {
+		t.Fatalf("second broker was not excluded: %d %q", code, stderr)
+	}
+	active := status("status")
+	if !active.Connected || active.RunID != st.RunID {
+		t.Fatalf("competing process displaced active broker: %+v", active)
+	}
+	if err := broker.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = broker.Wait()
+	waited = true
+	if _, err := os.Stat(active.Config); err != nil {
+		t.Fatalf("crash did not leave the profile needed for the test: %v", err)
+	}
+	if status("status").Connected {
+		t.Fatal("crashed broker reported connected")
+	}
+	if _, err := os.Stat(active.Config); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale profile survived cleanup: %v", err)
+	}
+	if got := status("connect", "-address", second, "-fingerprint", pin); !got.Connected {
+		t.Fatal("crashed lease blocked a fresh verified connection")
 	}
 }
