@@ -42,3 +42,15 @@ Windows-side copy, the candidate contained no operator key or extra files, and
 the Pi's phase 1 package still passed its original manifest. The ARM64 launcher
 ran `-h` from VFAT as `zoey`, without authorizing or starting an SSH listener.
 Physical SSH acceptance and moving the same drive between devices remain pending.
+
+## Candidate 7873443
+
+Built offline from a clean `git archive 7873443` into `dist/phase2-m5-7873443`.
+Includes the Windows terminal EOF fix and multiline connection diagnostics.
+Manifest SHA-256:
+`d66419d1ecb959af21dd43d656cf8ff1e69c8a9ce93e87509d574e898d328322`.
+Verified directly from `E:\SSH-Any-Phase2-RC-7873443` and
+`/media/zoey/5CB2-F83E/SSH-Any-Phase2-RC-7873443` after the attempted reverse
+hotspot test. Both copies remained free of the temporary operator public key.
+See the [phase 2 acceptance matrix](portable-tests.md) for field results. These
+copies reside on separate physical drives; this is not the drive-swap test.
