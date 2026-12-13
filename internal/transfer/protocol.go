@@ -46,7 +46,7 @@ func (h Header) Validate() (string, error) {
 		return "", fmt.Errorf("destination must be a relative slash-separated path inside the receive directory")
 	}
 	for part := range strings.SplitSeq(h.Path, "/") {
-		if strings.HasPrefix(strings.ToLower(part), stagingPrefix) || strings.TrimRight(part, " .") != part {
+		if strings.EqualFold(part, stagingDir) || strings.HasPrefix(strings.ToLower(part), stagingPrefix) || strings.TrimRight(part, " .") != part {
 			return "", fmt.Errorf("destination contains a reserved component")
 		}
 	}

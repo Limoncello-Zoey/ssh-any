@@ -13,10 +13,10 @@ import (
 	"strings"
 )
 
-func Receive(root *os.Root, stream io.ReadWriter) error {
+func (s *Storage) Receive(stream io.ReadWriter) error {
 	r := bufio.NewReaderSize(stream, HeaderLimit)
 	w := json.NewEncoder(stream)
-	reply, err := store(root, r, func() error { return w.Encode(Reply{Ready: true}) })
+	reply, err := s.store(r, func() error { return w.Encode(Reply{Ready: true}) })
 	if err != nil {
 		_ = w.Encode(Reply{Error: err.Error()})
 		return err
@@ -24,7 +24,7 @@ func Receive(root *os.Root, stream io.ReadWriter) error {
 	return w.Encode(reply)
 }
 
-func store(root *os.Root, r *bufio.Reader, ready func() error) (Reply, error) {
+func (s *Storage) store(r *bufio.Reader, ready func() error) (Reply, error) {
 	var h Header
 	if err := ReadJSON(r, &h); err != nil {
 		return Reply{}, err
@@ -33,7 +33,7 @@ func store(root *os.Root, r *bufio.Reader, ready func() error) (Reply, error) {
 	if err != nil {
 		return Reply{}, err
 	}
-	parent, err := root.OpenRoot(filepath.Dir(dest))
+	parent, err := s.root.OpenRoot(filepath.Dir(dest))
 	if err != nil {
 		return Reply{}, fmt.Errorf("destination directory is not available in the approved receive directory")
 	}
@@ -47,13 +47,13 @@ func store(root *os.Root, r *bufio.Reader, ready func() error) (Reply, error) {
 		return Reply{}, err
 	}
 	tmp := stagingPrefix + hex.EncodeToString(suffix[:])
-	f, err := parent.OpenFile(tmp, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	f, err := s.stage.OpenFile(tmp, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return Reply{}, fmt.Errorf("could not create staging file")
 	}
 	defer func() {
 		_ = f.Close()
-		_ = parent.Remove(tmp)
+		_ = s.stage.Remove(tmp)
 	}()
 	if err := ready(); err != nil {
 		return Reply{}, err
@@ -80,7 +80,7 @@ func store(root *os.Root, r *bufio.Reader, ready func() error) (Reply, error) {
 		return Reply{}, fmt.Errorf("could not close staging file")
 	}
 	// Link publishes the verified file without a check-then-overwrite race.
-	if err := parent.Link(tmp, base); err != nil {
+	if err := s.root.Link(filepath.Join(stagingDir, tmp), dest); err != nil {
 		return Reply{}, fmt.Errorf("could not publish without overwrite; destination must support hard links")
 	}
 	return Reply{Hash: remoteHash, Size: n}, nil

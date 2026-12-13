@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -49,7 +48,7 @@ type Identity struct {
 	nonce     string
 	active    chan struct{}
 	acked     atomic.Bool
-	receive   *os.Root
+	receive   *transfer.Storage
 	uploading atomic.Bool
 }
 
@@ -88,7 +87,7 @@ func (i *Identity) Nonce() string          { return i.nonce }
 func (i *Identity) Acknowledged() bool     { return i.acked.Load() }
 
 // SetReceiveDirectory is called before the identity starts listening.
-func (i *Identity) SetReceiveDirectory(root *os.Root) { i.receive = root }
+func (i *Identity) SetReceiveDirectory(s *transfer.Storage) { i.receive = s }
 
 func (i *Identity) SetCommands(c command.Catalog) { i.commands = c }
 
@@ -226,7 +225,7 @@ func (s *Server) handleChannels(conn *ssh.ServerConn, channels <-chan ssh.NewCha
 					}
 					defer id.uploading.Store(false)
 					if r.Reply(true, nil) == nil {
-						_ = transfer.Receive(id.receive, ch)
+						_ = id.receive.Receive(ch)
 					}
 					return
 				}

@@ -24,6 +24,7 @@ import (
 	"sshany/internal/discovery"
 	"sshany/internal/host"
 	"sshany/internal/link"
+	"sshany/internal/transfer"
 )
 
 type status struct {
@@ -191,12 +192,15 @@ func runHost(s status, listen, keyPath, approval string, lifetime time.Duration,
 	}
 	id.SetCommands(commands)
 	if receiveDir != "" {
-		root, err := os.OpenRoot(receiveDir)
+		storage, err := transfer.OpenStorage(receiveDir)
 		if err != nil {
 			return fmt.Errorf("open approved receive directory: %w", err)
 		}
-		defer root.Close()
-		id.SetReceiveDirectory(root)
+		defer storage.Close()
+		id.SetReceiveDirectory(storage)
+		if n := storage.Recovered(); n > 0 {
+			fmt.Fprintf(os.Stderr, "Removed %d interrupted upload staging file(s).\n", n)
+		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

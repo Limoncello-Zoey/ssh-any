@@ -17,6 +17,9 @@ To allow verified uploads, select an existing local receive directory with
 that directory, using relative paths and existing subdirectories. Target
 files are never overwritten. Use a filesystem with hard-link support,
 such as NTFS or ext4, for the receive directory.
+Use a dedicated receive directory. Keep its .sshany-staging-v1 directory
+and lease.lock in place while a host may be running. On restart, the
+host removes only recognized partial uploads in that directory.
 
 For verification commands, supply -command-file with a locally reviewed
 JSON catalog, e.g. {"architecture":["/usr/bin/uname","-m"]} on Linux.
