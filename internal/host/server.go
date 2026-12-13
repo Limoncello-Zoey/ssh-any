@@ -22,6 +22,15 @@ import (
 
 const User = "handover"
 const AckRequest = "sshany-ack"
+const PortableUser = "sshany"
+const InfoRequest = "info@ssh-any"
+
+// PortableInfo is returned only inside an authenticated SSH connection.
+type PortableInfo struct {
+	RunID   string
+	Account string
+	OS      string
+}
 
 func ParseOperatorKey(data []byte) (ssh.PublicKey, error) {
 	data = bytes.TrimSpace(data)
@@ -52,9 +61,29 @@ type Identity struct {
 	uploading         atomic.Bool
 	keepaliveInterval time.Duration
 	keepaliveTimeout  time.Duration
+	portable          *PortableInfo
 }
 
 func NewIdentity(operator ssh.PublicKey, probe []byte) (*Identity, error) {
+	i, err := newIdentity(operator, User, 1)
+	if err == nil {
+		i.probe = bytes.Clone(probe)
+	}
+	return i, err
+}
+
+func NewPortableIdentity(operator ssh.PublicKey, account, platform string) (*Identity, error) {
+	if account == "" || platform == "" {
+		return nil, fmt.Errorf("portable identity requires the local account and platform")
+	}
+	i, err := newIdentity(operator, PortableUser, 8)
+	if err == nil {
+		i.portable = &PortableInfo{RunID: i.nonce, Account: account, OS: platform}
+	}
+	return i, err
+}
+
+func newIdentity(operator ssh.PublicKey, user string, slots int) (*Identity, error) {
 	if operator == nil || operator.Type() != ssh.KeyAlgoED25519 {
 		return nil, fmt.Errorf("one Ed25519 operator key is required")
 	}
@@ -70,7 +99,7 @@ func NewIdentity(operator ssh.PublicKey, probe []byte) (*Identity, error) {
 		PublicKeyAuthAlgorithms: []string{ssh.KeyAlgoED25519},
 		MaxAuthTries:            3,
 		PublicKeyCallback: func(c ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
-			if c.User() != User || !bytes.Equal(key.Marshal(), operator.Marshal()) {
+			if c.User() != user || !bytes.Equal(key.Marshal(), operator.Marshal()) {
 				return nil, fmt.Errorf("not authorized")
 			}
 			return &ssh.Permissions{}, nil
@@ -81,7 +110,7 @@ func NewIdentity(operator ssh.PublicKey, probe []byte) (*Identity, error) {
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return nil, err
 	}
-	return &Identity{config: config, hostKey: signer.PublicKey(), probe: bytes.Clone(probe), nonce: hex.EncodeToString(nonce[:]), active: make(chan struct{}, 1), keepaliveInterval: 5 * time.Second, keepaliveTimeout: 3 * time.Second}, nil
+	return &Identity{config: config, hostKey: signer.PublicKey(), nonce: hex.EncodeToString(nonce[:]), active: make(chan struct{}, slots), keepaliveInterval: 5 * time.Second, keepaliveTimeout: 3 * time.Second}, nil
 }
 
 func (i *Identity) HostKey() ssh.PublicKey { return i.hostKey }
@@ -177,6 +206,14 @@ func (s *Server) Serve(ctx context.Context) error {
 			go func() {
 				defer close(requestsDone)
 				for r := range requests {
+					if info := s.identity.portable; info != nil {
+						if r.Type == InfoRequest && r.WantReply && len(r.Payload) == 0 {
+							_ = r.Reply(true, ssh.Marshal(*info))
+						} else {
+							_ = r.Reply(false, nil)
+						}
+						continue
+					}
 					accepted := r.Type == AckRequest && r.WantReply && string(r.Payload) == s.identity.nonce
 					if accepted {
 						s.identity.acked.Store(true)
@@ -200,6 +237,10 @@ func (s *Server) handleChannels(conn *ssh.ServerConn, channels <-chan ssh.NewCha
 		sessions.Wait()
 	}()
 	for c := range channels {
+		if s.identity.portable != nil {
+			_ = c.Reject(ssh.Prohibited, "portable command channels not enabled in this preview")
+			continue
+		}
 		if c.ChannelType() != "session" {
 			_ = c.Reject(ssh.UnknownChannelType, "only session channels are enabled")
 			continue
