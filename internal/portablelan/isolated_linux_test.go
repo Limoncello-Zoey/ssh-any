@@ -3,23 +3,23 @@ package portablelan
 import (
 	"bufio"
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/netip"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"golang.org/x/crypto/ssh"
 	"sshany/internal/host"
+	"sshany/internal/operator"
 )
-
-const labPort = 48732
 
 func labPaths(name string, v6 bool) func(Mode) ([]localPath, error) {
 	return func(m Mode) ([]localPath, error) {
@@ -57,7 +57,11 @@ func TestIsolatedLANHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := host.NewPortableIdentity(key, "isolated", "linux")
+	account, err := exec.Command("whoami").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := host.NewPortableIdentity(key, strings.TrimSpace(string(account)), "linux")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +72,8 @@ func TestIsolatedLANHost(t *testing.T) {
 		}
 		stop()
 	}()
-	fmt.Println("approved-ready")
-	if err := serve(ctx, id, "isolated", Wired, os.Stdout, hostOptions{labPort, labPaths("lanhost", os.Getenv("SSHANY_ISOLATED_IPV6") == "1")}); err != nil {
+	fmt.Println(ssh.FingerprintSHA256(id.HostKey()))
+	if err := serve(ctx, id, "isolated", Wired, os.Stdout, hostOptions{Port, labPaths("lanhost", os.Getenv("SSHANY_ISOLATED_IPV6") == "1")}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -86,7 +90,7 @@ func TestIsolatedDualStackLAN(t *testing.T) {
 		{"IPv6", "fe80::101/64", "fe80::102/64", "fe80::103/64", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cmd := exec.Command("unshare", "-n", "--", os.Args[0], "-test.run=^TestIsolatedLANHost$", "-test.timeout=25s")
+			cmd := exec.Command("unshare", "-n", "--", os.Args[0], "-test.run=^TestIsolatedLANHost$", "-test.timeout=45s")
 			cmd.Env = append(os.Environ(), "SSHANY_ISOLATED_ROLE=host", "SSHANY_ISOLATED_IPV6="+map[bool]string{false: "0", true: "1"}[tc.v6])
 			cmd.Stderr = os.Stderr
 			reader, err := cmd.StdoutPipe()
@@ -119,23 +123,31 @@ func TestIsolatedDualStackLAN(t *testing.T) {
 			run("ip", "link", "add", "lanctrl", "type", "veth", "peer", "name", "lanhost", "netns", pid)
 			t.Cleanup(func() { run("ip", "link", "del", "lanctrl") })
 			hostCmd := func(args ...string) { t.Helper(); run(append([]string{"nsenter", "-t", pid, "-n", "ip"}, args...)...) }
-			_, priv, err := ed25519.GenerateKey(rand.Reader)
-			if err != nil {
+			if tc.v6 {
+				run("ip", "link", "set", "lanctrl", "addrgenmode", "none")
+				hostCmd("link", "set", "lanhost", "addrgenmode", "none")
+			}
+			home := t.TempDir()
+			if _, err := operator.Init(home, t.TempDir()); err != nil {
 				t.Fatal(err)
 			}
-			signer, err := ssh.NewSignerFromKey(priv)
+			signer, err := operator.Load(home)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if _, err := writer.Write(ssh.MarshalAuthorizedKey(signer.PublicKey())); err != nil {
 				t.Fatal(err)
 			}
-			waitLine("approved-ready")
+			display, err := out.ReadString('\n')
+			pin := strings.TrimSpace(display)
+			if err != nil || !strings.HasPrefix(pin, "SHA256:") {
+				t.Fatalf("missing displayed fingerprint: %q %v", display, err)
+			}
 			go io.Copy(io.Discard, out)
 			scan := func(mode Mode, active, passive bool, duration time.Duration) Result {
 				ctx, cancel := context.WithTimeout(t.Context(), duration)
 				defer cancel()
-				return discover(ctx, mode, scanOptions{labPort, labPaths("lanctrl", tc.v6), active, passive})
+				return discover(ctx, mode, scanOptions{Port, labPaths("lanctrl", tc.v6), active, passive})
 			}
 			if got := scan(Wired, true, true, 300*time.Millisecond); got.State != "waiting_for_network" {
 				t.Fatalf("address unavailable: %+v", got)
@@ -217,6 +229,125 @@ func TestIsolatedDualStackLAN(t *testing.T) {
 					t.Fatal("removed address remained discoverable")
 				}
 			}
+			if binary := os.Getenv("SSHANY_ISOLATED_CONTROLLER"); binary != "" {
+				verifyControllerRecovery(t, binary, home, pin, netip.MustParsePrefix(tc.first).Addr(), next, func() {
+					hostCmd("addr", "del", tc.next, "dev", "lanhost")
+					hostCmd("link", "set", "lanhost", "down")
+				}, func() {
+					add(true, tc.first)
+					hostCmd("link", "set", "lanhost", "up")
+				})
+			}
 		})
+	}
+}
+
+func verifyControllerRecovery(t *testing.T, binary, home, pin string, want netip.Addr, initial Candidate, down, restore func()) {
+	t.Helper()
+	var state struct {
+		Connected     bool
+		RunID, Config string
+		Route         Route
+	}
+	call := func(args ...string) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, binary, args...)
+		cmd.Env = append(os.Environ(), "HOME="+home)
+		return cmd.CombinedOutput()
+	}
+	wantStatus := func(args ...string) {
+		t.Helper()
+		out, err := call(args...)
+		if err != nil {
+			t.Fatalf("controller %v: %q %v", args, out, err)
+		}
+		if err := json.Unmarshal(out, &state); err != nil {
+			t.Fatalf("controller %v status: %q %v", args, out, err)
+		}
+	}
+	defer func() {
+		if out, err := call("disconnect"); err != nil {
+			t.Errorf("disconnect: %q %v", out, err)
+		}
+	}()
+	wantStatus("connect", "-link", "wired", "-wait", "8s", "-fingerprint", pin)
+	if !state.Connected || state.RunID != initial.RunID || state.Route.Kind != Wired {
+		t.Fatalf("wrong initial connection: %+v", state)
+	}
+	marker := filepath.Join(home, "executions")
+	if strings.Contains(marker, "'") {
+		t.Fatal("unsupported temporary test path")
+	}
+	remote := "printf 'execution\\n' >> '" + marker + "'; printf 'armed\\n'; sleep 60"
+	ctx, cancel := context.WithTimeout(t.Context(), 16*time.Second)
+	defer cancel()
+	job := exec.CommandContext(ctx, binary, "run", "--", remote)
+	job.Env = append(os.Environ(), "HOME="+home)
+	stdout, err := job.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stderr strings.Builder
+	job.Stderr = &stderr
+	if err := job.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waited := false
+	defer func() {
+		if !waited {
+			cancel()
+			_ = job.Wait()
+		}
+	}()
+	ready, err := bufio.NewReader(stdout).ReadString('\n')
+	if err != nil || ready != "armed\n" {
+		t.Fatalf("command did not arm: %q %v", ready, err)
+	}
+	down()
+	err = job.Wait()
+	waited = true
+	if err == nil || !strings.Contains(stderr.String(), "result unknown") {
+		t.Fatalf("lost command result: %v %q", err, &stderr)
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for {
+		wantStatus("status")
+		if !state.Connected {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("status stayed connected while down: %+v", state)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	restore()
+	deadline = time.Now().Add(12 * time.Second)
+	for {
+		wantStatus("status")
+		if state.Connected && state.Route.Remote.Addr().WithZone("") == want {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("same run did not auto-recover: %+v", state)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if state.RunID != initial.RunID || state.Route.Kind != Wired {
+		t.Fatalf("automatic recovery changed run or policy: %+v", state)
+	}
+	if out, err := call("run", "--", "printf 'after recovery\\n'"); err != nil || string(out) != "after recovery\n" {
+		t.Fatalf("new command: %q %v", out, err)
+	}
+	if events, err := os.ReadFile(marker); err != nil || string(events) != "execution\n" {
+		t.Fatalf("interrupted command was replayed: %q %v", events, err)
+	}
+	if sshPath, err := exec.LookPath("ssh"); err == nil {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, sshPath, "-F", state.Config, "ssh-any", "printf 'open ssh recovered\\n'").CombinedOutput()
+		if err != nil || string(out) != "open ssh recovered\n" {
+			t.Fatalf("OpenSSH recovered profile: %q %v", out, err)
+		}
 	}
 }

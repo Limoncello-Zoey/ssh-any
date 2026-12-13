@@ -74,11 +74,13 @@ func Control6(index int, source netip.Addr) []byte {
 }
 
 func packetControl(index int, address []byte, level, typeID uint32) []byte {
-	b := make([]byte, header+len(address)+4)
+	size := header + len(address) + 4
+	// Winsock expects WSA_CMSG_SPACE for the buffer but WSA_CMSG_LEN in the header.
+	b := make([]byte, (size+word-1)&^(word-1))
 	if word == 8 {
-		binary.NativeEndian.PutUint64(b, uint64(len(b)))
+		binary.NativeEndian.PutUint64(b, uint64(size))
 	} else {
-		binary.NativeEndian.PutUint32(b, uint32(len(b)))
+		binary.NativeEndian.PutUint32(b, uint32(size))
 	}
 	binary.NativeEndian.PutUint32(b[word:], level)
 	binary.NativeEndian.PutUint32(b[word+4:], typeID)
