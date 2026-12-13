@@ -39,7 +39,14 @@ type Pairing struct {
 	Nonce     string         `json:"nonce"`
 }
 
+const VirtualLoopback = "virtual-loopback"
+
+var loopback = netip.AddrFrom4([4]byte{127, 0, 0, 1})
+
 func Pair(s Selection) (Pairing, error) {
+	if s.Interface == VirtualLoopback {
+		return selectPath(s, nil, time.Now())
+	}
 	all, err := link.Snapshot()
 	if err != nil {
 		return Pairing{}, err
@@ -52,6 +59,13 @@ func selectPath(s Selection, all []link.Interface, now time.Time) (Pairing, erro
 		return Pairing{}, fmt.Errorf("select an interface and endpoint, and independently confirm the fingerprint and run nonce")
 	}
 	remote := s.Remote.Addr()
+	if s.Interface == VirtualLoopback {
+		if s.Candidate != nil || remote != loopback || (s.Local.IsValid() && s.Local != loopback) {
+			return Pairing{}, fmt.Errorf("virtual-loopback requires a manual 127.0.0.1 endpoint and does not accept a beacon")
+		}
+		p := discovery.Path{Interface: VirtualLoopback, Local: loopback, Remote: s.Remote}
+		return Pairing{true, "manual", p, s.Pin, s.Nonce}, nil
+	}
 	if remote.Zone() != "" || !(remote.IsGlobalUnicast() || remote.IsLinkLocalUnicast()) {
 		return Pairing{}, fmt.Errorf("remote endpoint must be a unicast LAN address without a zone")
 	}
@@ -189,7 +203,10 @@ func open(ctx context.Context, p Pairing, key ssh.Signer) (*Session, Connection,
 	if remote.Addr().Is6() {
 		network = "tcp6"
 	}
-	d := net.Dialer{LocalAddr: net.TCPAddrFromAddrPort(netip.AddrPortFrom(local, 0)), Control: path.Bind(p.Path.Index)}
+	d := net.Dialer{LocalAddr: net.TCPAddrFromAddrPort(netip.AddrPortFrom(local, 0))}
+	if p.Path.Interface != VirtualLoopback {
+		d.Control = path.Bind(p.Path.Index)
+	}
 	raw, err := d.DialContext(ctx, network, remote.String())
 	if err != nil {
 		return nil, info, fmt.Errorf("connect via %q: %w", p.Path.Interface, err)

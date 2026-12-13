@@ -1,6 +1,6 @@
 # SSH-Any 运行记忆
 
-2026-12-14 已验证 M1–M6、M7a 双介质候选包、M7b 反向热点，以及 M7c 有线模拟和 Windows→树莓派有线 IPv6 手动交接。下一步实物插拔、反向有线、虚拟网络和正式发行。
+2026-12-14 已验证 M1–M6、M7a 双介质、M7b 反向热点、M7c 有线 IPv6 正向、M7d Windows→WSL2 镜像回环完整交接。下一步实物插拔、反向有线和正式发行。
 
 - Windows 11 是上位机，WSL2 Ubuntu 用于开发，ARM64 树莓派通过 `ssh pi` 管理。管理前确认走无线，实验数据走各自的本地接口。
 - 树莓派的 `wifi-link-watchdog.service` 已屏蔽且未运行。`sshany-hotspot` 优先自动连接，原无线配置可回退。

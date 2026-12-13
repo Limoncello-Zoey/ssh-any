@@ -18,6 +18,8 @@ Use Node.js on the controller side for this helper. The node on the USB media do
 
 `mode: "beacon"` selects a fresh result matching the confirmed fingerprint and nonce on the specified interface. Optionally set `remote_address` and `local_address` to disambiguate paths. `mode: "manual"` requires `remote_address`, and discovery results do not choose or change that endpoint. The report records the actual source and both TCP endpoints. `discovery_port` and `wait_seconds` are optional overrides for the discovery window.
 
+For an explicitly selected Windows/WSL localhost test, use `mode: "manual"`, `interface: "virtual-loopback"` and `remote_address: "127.0.0.1:PORT"`. This path accepts no beacon or non-loopback endpoint and is never used automatically. Its report represents a virtual path, not a wired or wireless result.
+
 Each command names an entry in the device operator's `-command-file` catalog. `expected_exit_code` defaults to zero. Timeout or a different exit code stops the handover. Each file is written under `-receive-dir`; the parent must already exist. `timeout_seconds` for a file is optional. The helper returns a JSON report even when an action fails and exits nonzero for an incomplete handover.
 
 For direct tools, run `sshany-control serve` and write one JSON object per line. Each response echoes `id` and contains `result` or `error`. Keep the same process open and use the returned `session_id` in later requests. Closing standard input closes the authenticated session. Discovery is also available as a one-shot CLI subcommand.

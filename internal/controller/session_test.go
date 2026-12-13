@@ -50,3 +50,20 @@ func TestPairRequiresLiveSelectedPathAndIndependentIdentity(t *testing.T) {
 		t.Fatalf("independent manual path: %+v %v", got, err)
 	}
 }
+
+func TestVirtualLoopbackRequiresExplicitManualIPv4(t *testing.T) {
+	s := Selection{Interface: VirtualLoopback, Remote: netip.MustParseAddrPort("127.0.0.1:12345"), Pin: "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Nonce: "00000000000000000000000000000001"}
+	p, err := Pair(s)
+	if err != nil || !p.Confirmed || p.Source != "manual" || p.Path.Local != s.Remote.Addr() || p.Path.Interface != VirtualLoopback {
+		t.Fatalf("expected isolated manual pairing: %+v %v", p, err)
+	}
+	for _, bad := range []Selection{
+		{Interface: "not-loopback", Remote: s.Remote, Pin: s.Pin, Nonce: s.Nonce},
+		{Interface: VirtualLoopback, Remote: netip.MustParseAddrPort("192.0.2.2:12345"), Pin: s.Pin, Nonce: s.Nonce},
+		{Interface: VirtualLoopback, Remote: s.Remote, Pin: s.Pin, Nonce: s.Nonce, Candidate: &discovery.Candidate{}},
+	} {
+		if p, err := Pair(bad); err == nil {
+			t.Fatalf("unexpected virtual pairing: %+v", p)
+		}
+	}
+}
