@@ -124,14 +124,21 @@ func TestPortableOpenSSHExec(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "-F", "none", "-T", "-oBatchMode=yes", "-oIdentitiesOnly=yes",
-		"-oStrictHostKeyChecking=yes", "-oGlobalKnownHostsFile=none", `-oUserKnownHostsFile="`+filepath.ToSlash(knownHosts)+`"`,
+	args := []string{"-F", "none", "-oBatchMode=yes", "-oIdentitiesOnly=yes",
+		"-oStrictHostKeyChecking=yes", "-oGlobalKnownHostsFile=none", `-oUserKnownHostsFile="` + filepath.ToSlash(knownHosts) + `"`,
 		"-i", operator.PrivatePath(f.home), "-p", strconv.Itoa(int(f.addr.Port())),
-		PortableUser+"@127.0.0.1", osCommand(`printf 'ordinary ssh\n'; exit 17`, `echo ordinary ssh & exit /b 17`))
+		PortableUser + "@127.0.0.1"}
+	cmd := exec.CommandContext(ctx, path, append([]string{"-T"}, append(args, osCommand(`printf 'ordinary ssh\n'; exit 17`, `echo ordinary ssh & exit /b 17`))...)...)
 	out, err := cmd.CombinedOutput()
 	var status *exec.ExitError
 	if !errors.As(err, &status) || status.ExitCode() != 17 || strings.TrimSpace(string(out)) != "ordinary ssh" {
 		t.Fatalf("OpenSSH result: %q, %v", out, err)
+	}
+	if supportsTerminal && runtime.GOOS == "linux" {
+		cmd := exec.CommandContext(ctx, path, append([]string{"-tt"}, append(args, `test -t 0 && printf 'openssh tty\n'`)...)...)
+		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "openssh tty") {
+			t.Fatalf("OpenSSH PTY result: %q, %v", out, err)
+		}
 	}
 }
 

@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,3 +26,9 @@ func shellCommand(raw string, shell bool) (*exec.Cmd, error) {
 }
 
 func exitSignal(_ *os.ProcessState) string { return "" }
+
+const supportsTerminal = false
+
+func startTerminal(_ *exec.Cmd, _ terminalRequest) (*shellChild, error) {
+	return nil, errors.New("ConPTY is not enabled in this preview")
+}

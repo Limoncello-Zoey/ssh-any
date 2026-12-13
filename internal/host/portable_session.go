@@ -1,6 +1,7 @@
 package host
 
 import (
+	"encoding/binary"
 	"io"
 	"os"
 	"os/exec"
@@ -12,7 +13,17 @@ import (
 )
 
 func servePortable(ch ssh.Channel, requests <-chan *ssh.Request) {
+	var term *terminalRequest
 	for req := range requests {
+		if req.Type == "pty-req" {
+			var proposal terminalRequest
+			valid := supportsTerminal && term == nil && ssh.Unmarshal(req.Payload, &proposal) == nil && proposal.valid()
+			if valid {
+				term = &proposal
+			}
+			_ = req.Reply(valid, nil)
+			continue
+		}
 		var msg struct{ Command string }
 		isShell := req.Type == "shell" && len(req.Payload) == 0
 		isExec := req.Type == "exec" && ssh.Unmarshal(req.Payload, &msg) == nil && !strings.ContainsRune(msg.Command, 0)
@@ -25,7 +36,12 @@ func servePortable(ch ssh.Channel, requests <-chan *ssh.Request) {
 			_ = req.Reply(false, nil)
 			return
 		}
-		child, err := startPiped(cmd)
+		var child *shellChild
+		if term == nil {
+			child, err = startPiped(cmd)
+		} else {
+			child, err = startTerminal(cmd, *term)
+		}
 		if err != nil {
 			_ = req.Reply(false, nil)
 			return
@@ -41,12 +57,57 @@ func servePortable(ch ssh.Channel, requests <-chan *ssh.Request) {
 	}
 }
 
+type terminalSize struct{ Columns, Rows, Width, Height uint32 }
+
+func (s terminalSize) valid() bool {
+	return s.Columns <= 32767 && s.Rows <= 32767 && s.Width <= 65535 && s.Height <= 65535
+}
+
+type terminalRequest struct {
+	Name                         string
+	Columns, Rows, Width, Height uint32
+	Modes                        string
+}
+
+func (r terminalRequest) size() terminalSize {
+	return terminalSize{r.Columns, r.Rows, r.Width, r.Height}
+}
+
+func (r terminalRequest) valid() bool {
+	if !r.size().valid() || len(r.Name) > 64 || len(r.Modes) > 1024 {
+		return false
+	}
+	for _, c := range r.Name {
+		if c < 33 || c > 126 || c == '/' || c == '\\' {
+			return false
+		}
+	}
+	return parseTerminalModes(r.Modes, func(byte, uint32) {})
+}
+
+func parseTerminalModes(modes string, apply func(byte, uint32)) bool {
+	for len(modes) != 0 {
+		op := modes[0]
+		if op == 0 || op >= 160 {
+			return true
+		}
+		if len(modes) < 5 {
+			return false
+		}
+		apply(op, binary.BigEndian.Uint32([]byte(modes[1:5])))
+		modes = modes[5:]
+	}
+	return false
+}
+
 type shellChild struct {
 	cmd    *exec.Cmd
 	proc   command.ManagedProcess
 	stdin  *os.File
 	stdout *os.File
 	stderr *os.File
+	resize func(terminalSize) error
+	eof    func()
 	mu     sync.Mutex
 	exited bool
 }
@@ -119,11 +180,17 @@ func (p *shellChild) serve(ch ssh.Channel, requests <-chan *ssh.Request) {
 	defer p.closePipes()
 	go func() {
 		_, _ = io.Copy(p.stdin, ch)
-		_ = p.stdin.Close()
+		if p.eof != nil {
+			p.eof()
+		} else {
+			_ = p.stdin.Close()
+		}
 	}()
 	var output sync.WaitGroup
 	output.Go(func() { _, _ = io.Copy(ch, p.stdout) })
-	output.Go(func() { _, _ = io.Copy(ch.Stderr(), p.stderr) })
+	if p.stderr != nil {
+		output.Go(func() { _, _ = io.Copy(ch.Stderr(), p.stderr) })
+	}
 	done := make(chan *os.ProcessState, 1)
 	go func() {
 		state := p.wait()
@@ -142,8 +209,15 @@ func (p *shellChild) serve(ch ssh.Channel, requests <-chan *ssh.Request) {
 				<-done
 				return
 			}
-			var msg struct{ Name string }
-			accepted := r.Type == "signal" && ssh.Unmarshal(r.Payload, &msg) == nil && p.signal(msg.Name)
+			accepted := false
+			switch r.Type {
+			case "signal":
+				var msg struct{ Name string }
+				accepted = ssh.Unmarshal(r.Payload, &msg) == nil && p.signal(msg.Name)
+			case "window-change":
+				var size terminalSize
+				accepted = p.resize != nil && ssh.Unmarshal(r.Payload, &size) == nil && size.valid() && p.resize(size) == nil
+			}
 			_ = r.Reply(accepted, nil)
 		}
 	}
