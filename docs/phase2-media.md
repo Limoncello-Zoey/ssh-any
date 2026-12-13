@@ -33,5 +33,12 @@ into `dist/phase2-m5-1924181` and independently verified on
 `E:\SSH-Any-Phase2-RC-1924181`. The manifest SHA-256 is
 `c4ecfd5db081a0e6c9224ed5c6cb400dd8c19511ef1ee03b3f453c68daad6a96`.
 Both x64 media smoke tests passed again and left no key on the drive. The phase 1
-package still verified against its original manifest. ARM64 and bidirectional
-physical acceptance await the Raspberry Pi's original Wi-Fi/Tailscale access.
+package still verified against its original manifest.
+
+After the Raspberry Pi came back online on December 14, 2026, the same
+candidate was transferred over its existing Tailscale management connection to
+`/media/zoey/5CB2-F83E/SSH-Any-Phase2-RC-1924181`. The manifest matched the
+Windows-side copy, the candidate contained no operator key or extra files, and
+the Pi's phase 1 package still passed its original manifest. The ARM64 launcher
+ran `-h` from VFAT as `zoey`, without authorizing or starting an SSH listener.
+Physical SSH acceptance and moving the same drive between devices remain pending.
