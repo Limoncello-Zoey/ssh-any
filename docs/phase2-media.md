@@ -1,0 +1,26 @@
+# SSH-Any phase 2 media candidate
+
+On December 14, 2026 (China Standard Time), two builds from `git archive
+b7a306b` used `GOPROXY=off` and the local Go module cache. The builds produced
+identical `SHA256SUMS` files for the Windows x64, Linux x64 and Linux ARM64
+packages. The manifest SHA-256 is
+`6b0b459fb8bb4665e96ad2289825ecb7e28f390afd4703de934fba5bb3815e06`.
+
+| Location | Result |
+| --- | --- |
+| `dist/phase2-m5-b7a306b` | Clean-source build; all 17 manifest entries verified. |
+| `E:\SSH-Any-Phase2-RC-b7a306b` (exFAT; WSL `/mnt/e/SSH-Any-Phase2-RC-b7a306b`) | Verified directly from the flash drive before and after smoke tests; no extra files or test key remain. |
+| `E:\SSH-Any-Phase1` | Independent checksum verification passed; the phase 1 manifest still matches `docs/phase1-media.md`. |
+| Raspberry Pi flash drive | Not reached. The device was offline in Tailscale, so neither its phase 1 copy nor the phase 2 candidate was touched. |
+
+`TestMediaBinaryWithUnwritableHome` ran the built media executables under the
+current non-elevated account on both WSL Linux x64 and native Windows x64. The
+test verified that `/sys` and `C:\Windows\System32`, respectively, rejected file
+creation, set the controlled process's home and working directory to that location,
+approved loopback SSH with a disposable operator key, pinned the fingerprint printed
+by the program, and executed `whoami`. The key initializer left the private key in
+a temporary controller home; the test then removed the public key from the media.
+
+This is a single flash drive exercised by two environments on the same machine.
+It does not count as carrying the same drive across devices, a Raspberry Pi result,
+or a physical network pass. See [phase 2 acceptance](portable-tests.md).
