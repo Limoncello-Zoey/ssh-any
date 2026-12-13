@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 	"sshany/internal/host"
+	"sshany/internal/portablelan"
 )
 
 const ProbeTimeout = 8 * time.Second
@@ -26,6 +27,7 @@ type Connection struct {
 	Fingerprint string
 	Key         ssh.PublicKey
 	Info        host.PortableInfo
+	Route       portablelan.Route
 }
 
 func CheckFingerprint(pin string) error {
@@ -97,7 +99,12 @@ func Connect(ctx context.Context, dialer *net.Dialer, address netip.AddrPort, fi
 	return session, nil
 }
 
-func (c *Connection) Close() error { return c.Client.Close() }
+func (c *Connection) Close() error {
+	if c.Client == nil {
+		return nil
+	}
+	return c.Client.Close()
+}
 
 func (c *Connection) readInfo() (host.PortableInfo, error) {
 	ok, payload, err := c.Client.SendRequest(host.InfoRequest, true, nil)

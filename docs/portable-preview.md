@@ -1,8 +1,8 @@
 # SSH-Any portable command preview
 
 This is a phase 2 development build. It supports per-run authorization,
-standard SSH remote commands without a preset command list, and native Linux
-and Windows terminals (Windows requires ConPTY). Automatic discovery is still in development.
+standard SSH remote commands without a preset command list, native Linux and
+Windows terminals (Windows requires ConPTY), and dual-stack local discovery.
 The phase 1 release is unchanged.
 
 1. In the built package, run the initializer for the controller's platform from
@@ -16,18 +16,23 @@ The phase 1 release is unchanged.
    Typing `yes` allows access for this run. Anything else exits without listening.
    Use Ctrl+C or close the application to revoke access.
 
-The preview defaults to loopback and supports `-listen IP:PORT` for controlled
-tests. The SSH protocol username `sshany` does not select an OS user: permissions
-always come from the account running the portable binary.
+By default the device advertises after approval on usable local Ethernet and
+Wi-Fi. Use `-link wired` or `-link wireless` to limit exposure, or `-listen
+IP:PORT` for an explicit diagnosis without discovery. The SSH protocol username
+`sshany` does not select an OS user: permissions always come from the account
+running the portable binary.
 
 Use the native program from `controller/`. Start with `status`, then use
-`connect -address IP:PORT -fingerprint SHA256:...` with the fingerprints from
+`connect -fingerprint SHA256:...` with the fingerprint from
 the controlled device (use the **Host key**, not the Operator). Use `run --
 '<command>'` for Agent commands, or `ssh -F <Config from status> ssh-any` for a
 regular terminal. Linux uses the account owner's absolute `SHELL` (or `/bin/sh`);
-Windows uses native `cmd.exe`. Use `rediscover -address IP:PORT` to find the
-same authorized run at a new address and `disconnect` to clear the connection
-and profile. Closing the host application revokes existing access.
+Windows uses native `cmd.exe`. The controller tries to restore the same run
+after a network change. Use `rediscover` to look immediately, or `disconnect`
+to clear the connection and profile. Closing the host application revokes
+existing access. Use `-link wired` or `-link wireless` at connect time to require
+that link type; the restriction persists through recovery. `-address` is a
+diagnostic override available only when not requiring a specific link type.
 
 From source, `bash scripts/build-portable.sh` builds and checks the three-platform
 package in `dist/ssh-any-portable` without including an operator key.

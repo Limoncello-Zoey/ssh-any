@@ -16,6 +16,17 @@ const Alias = "ssh-any"
 func ProfilePath(dir string) string { return filepath.Join(dir, "ssh_config") }
 
 func (c *Connection) WriteProfile(dir, home string) error {
+	hostName, err := configAddress(c.Address.Addr().String(), true)
+	if err != nil {
+		return err
+	}
+	var bind string
+	if c.Route.Local.IsValid() {
+		bind, err = configAddress(c.Route.Local.String(), false)
+		if err != nil {
+			return err
+		}
+	}
 	known := filepath.Join(dir, "known_hosts")
 	alias := "run-" + c.Info.RunID + ".ssh-any"
 	quotedKnown, err := configPath(known)
@@ -50,8 +61,23 @@ func (c *Connection) WriteProfile(dir, home string) error {
     ServerAliveCountMax 2
     ClearAllForwardings yes
     ForwardAgent no
-`, Alias, c.Address.Addr(), c.Address.Port(), alias, quotedKnown, quotedKey)
+`, Alias, hostName, c.Address.Port(), alias, quotedKnown, quotedKey)
+	if bind != "" {
+		conf += fmt.Sprintf("    BindAddress %s\n", bind)
+	}
 	return atomicWrite(ProfilePath(dir), []byte(conf))
+}
+
+func configAddress(address string, expand bool) (string, error) {
+	for _, c := range address {
+		if c < 32 || c == 127 || c == '"' || c == '\\' {
+			return "", errors.New("address cannot be represented safely in SSH configuration")
+		}
+	}
+	if expand {
+		address = strings.ReplaceAll(address, "%", "%%")
+	}
+	return `"` + address + `"`, nil
 }
 
 func configPath(path string) (string, error) {

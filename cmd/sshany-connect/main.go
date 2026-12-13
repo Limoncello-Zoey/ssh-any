@@ -18,6 +18,7 @@ import (
 
 	"sshany/internal/operator"
 	"sshany/internal/portablecontrol"
+	"sshany/internal/portablelan"
 )
 
 func main() {
@@ -37,20 +38,27 @@ func main() {
 
 func execute(ctx context.Context, home string, args []string, in io.Reader, out, stderr io.Writer) (int, error) {
 	if len(args) == 0 {
-		return 0, errors.New("usage: sshany-connect <connect|status|rediscover|disconnect|run>")
+		return 0, errors.New("usage: sshany-connect <discover|connect|status|rediscover|disconnect|run>")
 	}
 	action := args[0]
 	flags := flag.NewFlagSet(action, flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	req := portablecontrol.Request{Action: action}
-	var address, pin string
+	var address, pin, linkMode string
+	var wait time.Duration
 	var stdin bool
 	switch action {
 	case "connect", "_broker":
-		flags.StringVar(&address, "address", "", "controlled device IP:port (IPv6 must use brackets)")
+		flags.StringVar(&address, "address", "", "diagnostic override: IP:port (IPv6 must use brackets)")
 		flags.StringVar(&pin, "fingerprint", "", "SHA256 fingerprint displayed on the controlled device")
+		flags.StringVar(&linkMode, "link", "auto", "auto, wired or wireless")
+		flags.DurationVar(&wait, "wait", portablecontrol.DefaultWait, "time to wait for the approved host")
+	case "discover":
+		flags.StringVar(&linkMode, "link", "auto", "auto, wired or wireless")
+		flags.DurationVar(&wait, "wait", 2*portablecontrol.ScanWindow, "observation time")
 	case "rediscover":
-		flags.StringVar(&address, "address", "", "new endpoint of the approved run")
+		flags.StringVar(&address, "address", "", "diagnostic override: new endpoint of the approved run")
+		flags.DurationVar(&wait, "wait", portablecontrol.DefaultWait, "time to wait for the same approved run")
 	case "run":
 		flags.BoolVar(&stdin, "stdin", false, "send up to 1 MiB of standard input")
 	case "status", "disconnect":
@@ -63,17 +71,38 @@ func execute(ctx context.Context, home string, args []string, in io.Reader, out,
 	if action != "run" && flags.NArg() != 0 {
 		return 0, errors.New("unexpected arguments")
 	}
-	if action == "connect" || action == "rediscover" || action == "_broker" {
+	mode := portablelan.Auto
+	if linkMode != "" {
+		var err error
+		mode, err = portablelan.ParseMode(linkMode)
+		if err != nil {
+			return 0, err
+		}
+	} else if action == "connect" || action == "discover" || action == "_broker" {
+		return 0, errors.New("link mode cannot be empty")
+	}
+	if address != "" {
 		var err error
 		req.Address, err = netip.ParseAddrPort(address)
 		if err != nil || req.Address.Port() == 0 {
 			return 0, errors.New("provide a concrete -address IP:port")
 		}
 	}
+	if req.Address.IsValid() && mode != portablelan.Auto {
+		return 0, errors.New("-address cannot be combined with a required link type")
+	}
+	if (action == "connect" || action == "_broker" || action == "discover" || action == "rediscover") && (wait < time.Second || wait > time.Minute) {
+		return 0, errors.New("-wait must be between 1s and 1m")
+	}
+	req.Wait = wait
 	dir := portablecontrol.Directory(home)
 	switch action {
+	case "discover":
+		ctx, cancel := context.WithTimeout(ctx, wait)
+		defer cancel()
+		return 0, json.NewEncoder(out).Encode(portablelan.Discover(ctx, mode))
 	case "_broker":
-		err := portablecontrol.Serve(ctx, home, req.Address, pin, func() error {
+		err := portablecontrol.Serve(ctx, home, req.Address, mode, wait, pin, func() error {
 			_, err := fmt.Fprintln(out, "ready")
 			return err
 		})
@@ -85,7 +114,7 @@ func execute(ctx context.Context, home string, args []string, in io.Reader, out,
 		if err := portablecontrol.CheckFingerprint(pin); err != nil {
 			return 0, err
 		}
-		if err := start(ctx, home, req.Address, pin); err != nil {
+		if err := start(ctx, home, req.Address, mode, wait, pin); err != nil {
 			return 0, err
 		}
 		req.Action = "status"
@@ -112,7 +141,7 @@ func execute(ctx context.Context, home string, args []string, in io.Reader, out,
 	}
 	if action != "run" {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, portablecontrol.ProbeTimeout+4*time.Second)
+		ctx, cancel = context.WithTimeout(ctx, max(wait, portablecontrol.ProbeTimeout)+4*time.Second)
 		defer cancel()
 	}
 	var code int
@@ -149,7 +178,7 @@ func execute(ctx context.Context, home string, args []string, in io.Reader, out,
 	return code, err
 }
 
-func start(ctx context.Context, home string, address netip.AddrPort, pin string) error {
+func start(ctx context.Context, home string, address netip.AddrPort, mode portablelan.Mode, wait time.Duration, pin string) error {
 	dir := portablecontrol.Directory(home)
 	if err := operator.CheckPrivateDirectory(filepath.Dir(dir)); err != nil {
 		return fmt.Errorf("initialize the operator key first: %w", err)
@@ -170,7 +199,11 @@ func start(ctx context.Context, home string, address netip.AddrPort, pin string)
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(exe, "_broker", "-address", address.String(), "-fingerprint", pin)
+	args := []string{"_broker", "-link", string(mode), "-wait", wait.String(), "-fingerprint", pin}
+	if address.IsValid() {
+		args = append(args, "-address", address.String())
+	}
+	cmd := exec.Command(exe, args...)
 	detach(cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -186,7 +219,7 @@ func start(ctx context.Context, home string, address netip.AddrPort, pin string)
 		_ = s.Scan()
 		first <- s.Text()
 	}()
-	ctx, cancel := context.WithTimeout(ctx, portablecontrol.ProbeTimeout+3*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, wait+3*time.Second)
 	defer cancel()
 	select {
 	case msg := <-first:

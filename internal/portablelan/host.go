@@ -56,7 +56,7 @@ func serve(ctx context.Context, id *host.Identity, name string, mode Mode, out i
 		now := time.Now()
 		all, err := opt.paths(mode)
 		if err != nil {
-			all = nil
+			return
 		}
 		present := make(map[localPath]bool, len(all))
 		for _, p := range all {

@@ -25,11 +25,13 @@ import (
 
 	"golang.org/x/crypto/ssh"
 	"sshany/internal/operator"
+	"sshany/internal/portablelan"
 )
 
 type Request struct {
 	Action  string
 	Address netip.AddrPort
+	Wait    time.Duration
 	Command string
 	Input   []byte
 }
@@ -45,6 +47,8 @@ type Frame struct {
 type Status struct {
 	Connected                                              bool
 	Address, Account, Platform, Fingerprint, RunID, Config string
+	Route                                                  *portablelan.Route `json:",omitempty"`
+	Link                                                   portablelan.Mode   `json:",omitempty"`
 }
 
 type endpoint struct {
@@ -69,9 +73,11 @@ type broker struct {
 	signer           ssh.Signer
 	ctx              context.Context
 	stop             context.CancelFunc
+	mode             portablelan.Mode
+	autoRecover      bool
 }
 
-func Serve(ctx context.Context, home string, address netip.AddrPort, pin string, ready func() error) error {
+func Serve(ctx context.Context, home string, address netip.AddrPort, mode portablelan.Mode, wait time.Duration, pin string, ready func() error) error {
 	dir := Directory(home)
 	if err := operator.CheckPrivateDirectory(dir); err != nil {
 		return err
@@ -80,13 +86,23 @@ func Serve(ctx context.Context, home string, address netip.AddrPort, pin string,
 	if err != nil {
 		return err
 	}
-	c, err := Connect(ctx, &net.Dialer{}, address, pin, "", signer)
+	if !validOverride(mode, address) {
+		return errors.New("an explicit address cannot guarantee the requested link type")
+	}
+	probe, cancel := context.WithTimeout(ctx, wait)
+	var c *Connection
+	if address.IsValid() {
+		c, err = Connect(probe, &net.Dialer{}, address, pin, "", signer)
+	} else {
+		c, err = connectDiscovered(probe, mode, pin, "", signer)
+	}
+	cancel()
 	if err != nil {
 		return err
 	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	b := &broker{dir: dir, home: home, signer: signer, ctx: ctx, stop: stop, conn: c, live: true}
+	b := &broker{dir: dir, home: home, signer: signer, ctx: ctx, stop: stop, conn: c, live: true, mode: mode, autoRecover: !address.IsValid()}
 	defer func() {
 		b.mu.Lock()
 		defer b.mu.Unlock()
@@ -120,6 +136,9 @@ func Serve(ctx context.Context, home string, address netip.AddrPort, pin string,
 	if err := ready(); err != nil {
 		return err
 	}
+	if b.autoRecover {
+		go b.recoverLoop()
+	}
 	server := &http.Server{Handler: http.HandlerFunc(b.handle), ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout: 8 * time.Second, IdleTimeout: 3 * time.Second, MaxHeaderBytes: 4096,
 		TLSConfig:   &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13},
@@ -144,26 +163,85 @@ func Serve(ctx context.Context, home string, address netip.AddrPort, pin string,
 }
 
 func (b *broker) observe(c *Connection) {
+	done := make(chan struct{})
 	go func() {
 		_ = c.Client.Wait()
+		close(done)
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		if c == b.conn {
 			b.live = false
 		}
 	}()
+	go func() {
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-b.ctx.Done():
+				return
+			case <-ticker.C:
+			}
+			answered := make(chan error, 1)
+			go func() { _, _, err := c.Client.SendRequest("keepalive@openssh.com", true, nil); answered <- err }()
+			select {
+			case <-done:
+				return
+			case <-b.ctx.Done():
+				return
+			case err := <-answered:
+				if err != nil {
+					return
+				}
+			case <-time.After(3 * time.Second):
+				_ = c.Close()
+				return
+			}
+		}
+	}()
+}
+
+func (b *broker) recoverLoop() {
+	t := time.NewTicker(2 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-b.ctx.Done():
+			return
+		case <-t.C:
+		}
+		if b.status().Connected {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(b.ctx, DefaultWait)
+		_ = b.reconnect(ctx, netip.AddrPort{}, true)
+		cancel()
+	}
 }
 
 func (b *broker) status() *Status {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	c := b.conn
-	return &Status{Connected: b.live, Address: c.Address.String(), Account: c.Info.Account, Platform: c.Info.OS,
-		Fingerprint: c.Fingerprint, RunID: c.Info.RunID, Config: ProfilePath(b.dir)}
+	s := &Status{Connected: b.live, Address: c.Address.String(), Account: c.Info.Account, Platform: c.Info.OS,
+		Fingerprint: c.Fingerprint, RunID: c.Info.RunID, Config: ProfilePath(b.dir), Link: b.mode}
+	if c.Route.Local.IsValid() {
+		s.Route = &c.Route
+	}
+	return s
 }
 
-func (b *broker) reconnect(ctx context.Context, address netip.AddrPort) error {
+func (b *broker) reconnect(ctx context.Context, address netip.AddrPort, automatic bool) error {
+	if !validOverride(b.mode, address) {
+		return errors.New("rediscovery must honor the original link restriction")
+	}
 	b.mu.Lock()
+	if automatic && b.live {
+		b.mu.Unlock()
+		return nil
+	}
 	if b.updating || b.runs != 0 {
 		b.mu.Unlock()
 		return errors.New("another session operation or command is active")
@@ -176,7 +254,13 @@ func (b *broker) reconnect(ctx context.Context, address netip.AddrPort) error {
 	b.updating = true
 	b.mu.Unlock()
 	defer func() { b.mu.Lock(); b.updating = false; b.mu.Unlock() }()
-	current, err := Connect(ctx, &net.Dialer{}, address, old.Fingerprint, old.Info.RunID, b.signer)
+	var current *Connection
+	var err error
+	if address.IsValid() {
+		current, err = Connect(ctx, &net.Dialer{}, address, old.Fingerprint, old.Info.RunID, b.signer)
+	} else {
+		current, err = connectDiscovered(ctx, b.mode, old.Fingerprint, old.Info.RunID, b.signer)
+	}
 	if err != nil {
 		return err
 	}
@@ -184,11 +268,20 @@ func (b *broker) reconnect(ctx context.Context, address netip.AddrPort) error {
 		current.Close()
 		return errors.New("the approved run account or platform changed")
 	}
+	if b.ctx.Err() != nil {
+		current.Close()
+		return b.ctx.Err()
+	}
 	if err := current.WriteProfile(b.dir, b.home); err != nil {
 		current.Close()
 		return err
 	}
 	b.mu.Lock()
+	if b.ctx.Err() != nil {
+		b.mu.Unlock()
+		current.Close()
+		return b.ctx.Err()
+	}
 	b.conn, b.live = current, true
 	b.mu.Unlock()
 	b.observe(current)
@@ -225,7 +318,10 @@ func (b *broker) handle(w http.ResponseWriter, r *http.Request) {
 	case "status":
 		_ = send(Frame{Status: b.status()})
 	case "rediscover":
-		if err := b.reconnect(r.Context(), req.Address); err != nil {
+		wait := min(max(req.Wait, time.Second), time.Minute)
+		ctx, cancel := context.WithTimeout(r.Context(), wait)
+		defer cancel()
+		if err := b.reconnect(ctx, req.Address, false); err != nil {
 			fail(err)
 			return
 		}
