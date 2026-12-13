@@ -134,8 +134,9 @@ func TestPortableOpenSSHExec(t *testing.T) {
 	if !errors.As(err, &status) || status.ExitCode() != 17 || strings.TrimSpace(string(out)) != "ordinary ssh" {
 		t.Fatalf("OpenSSH result: %q, %v", out, err)
 	}
-	if supportsTerminal && runtime.GOOS == "linux" {
-		cmd := exec.CommandContext(ctx, path, append([]string{"-tt"}, append(args, `test -t 0 && printf 'openssh tty\n'`)...)...)
+	if supportsTerminal() {
+		remote := osCommand(`test -t 0 && printf 'openssh tty\n'`, `powershell.exe -NoProfile -Command "if ([Console]::WindowWidth -le 0) { exit 7 }; Write-Output ('openssh ' + 'tty')"`)
+		cmd := exec.CommandContext(ctx, path, append([]string{"-tt"}, append(args, remote)...)...)
 		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "openssh tty") {
 			t.Fatalf("OpenSSH PTY result: %q, %v", out, err)
 		}

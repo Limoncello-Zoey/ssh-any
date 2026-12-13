@@ -10,7 +10,7 @@ import (
 	"sshany/internal/command"
 )
 
-const supportsTerminal = true
+func supportsTerminal() bool { return true }
 
 func startTerminal(cmd *exec.Cmd, req terminalRequest) (*shellChild, error) {
 	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|unix.O_NOCTTY|unix.O_NONBLOCK, 0)
@@ -72,7 +72,7 @@ func startTerminal(cmd *exec.Cmd, req terminalRequest) (*shellChild, error) {
 		return nil, err
 	}
 	ready = true
-	return &shellChild{cmd: cmd, proc: proc, stdin: master, stdout: master, resize: resize, eof: func() {
+	return &shellChild{collect: collectCmd(cmd), proc: proc, stdin: master, stdout: master, resize: resize, eof: func() {
 		if modes.Lflag&unix.ICANON != 0 && modes.Cc[unix.VEOF] != 0 {
 			_, _ = master.Write([]byte{modes.Cc[unix.VEOF]})
 		}

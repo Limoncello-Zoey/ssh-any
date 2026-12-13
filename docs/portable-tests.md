@@ -11,7 +11,8 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 | M1 | Unwritable target home | Linux built binary ran from a temporary USB tree with read-only `/sys` as `HOME`, approved, listened and stopped. This does not substitute for Windows and Raspberry Pi tests. |
 | M2a | OpenSSH executes an unregistered command with pinned host identity and returns the exact nonzero exit status | `TestPortableOpenSSHExec` passes with each platform's system OpenSSH, Linux x64 and native Windows x64 loopback |
 | M2a | Standard SSH non-PTY input, separate output streams, exit code, reuse, interrupt and revocation with a running subprocess | `TestPortableAcceptsUnregisteredCommands` and `TestPortableInterruptedAndRevokedCommands` pass on Linux x64 and native Windows x64 loopback |
-| M2b | Linux native terminal, resize, Ctrl+C, exit, channel reuse | `TestPortableTerminalShell`, `TestPortableTerminalResizeAndInterrupt` and system OpenSSH `-tt` pass in Linux x64 loopback. Windows ConPTY, Raspberry Pi, and physical link checks pending. |
+| M2b | Linux native terminal, resize, Ctrl+C, exit, channel reuse | `TestPortableTerminalShell`, `TestPortableTerminalResizeAndInterrupt` and system OpenSSH `-tt` pass in Linux x64 loopback. Raspberry Pi and physical link checks pending. |
+| M2c | Windows ConPTY, resize, Ctrl+C, exit, reuse, revocation | `TestPortableWindowsTerminal` and Windows system OpenSSH `-tt` pass in native Windows 11 x64 loopback. Physical link checks pending. |
 | M5 | Same physical media across multiple devices, no persistent identity | Real host checks pending |
 | M2/M3 | Standard OpenSSH terminal and commands in both physical roles, then Agent access and reconnect | Pending |
 | M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Pending |

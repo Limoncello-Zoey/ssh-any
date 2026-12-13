@@ -17,7 +17,7 @@ func servePortable(ch ssh.Channel, requests <-chan *ssh.Request) {
 	for req := range requests {
 		if req.Type == "pty-req" {
 			var proposal terminalRequest
-			valid := supportsTerminal && term == nil && ssh.Unmarshal(req.Payload, &proposal) == nil && proposal.valid()
+			valid := supportsTerminal() && term == nil && ssh.Unmarshal(req.Payload, &proposal) == nil && proposal.valid()
 			if valid {
 				term = &proposal
 			}
@@ -101,15 +101,38 @@ func parseTerminalModes(modes string, apply func(byte, uint32)) bool {
 }
 
 type shellChild struct {
-	cmd    *exec.Cmd
-	proc   command.ManagedProcess
-	stdin  *os.File
-	stdout *os.File
-	stderr *os.File
-	resize func(terminalSize) error
-	eof    func()
-	mu     sync.Mutex
-	exited bool
+	collect func() exitResult
+	proc    childProcess
+	stdin   *os.File
+	stdout  *os.File
+	stderr  *os.File
+	resize  func(terminalSize) error
+	eof     func()
+	finish  func()
+	mu      sync.Mutex
+	exited  bool
+}
+
+type childProcess interface {
+	Kill()
+	Close()
+	Signal(string) bool
+}
+
+type exitResult struct {
+	code   uint32
+	signal string
+}
+
+func collectCmd(cmd *exec.Cmd) func() exitResult {
+	return func() exitResult {
+		_ = cmd.Wait()
+		state := cmd.ProcessState
+		if state != nil && state.ExitCode() >= 0 {
+			return exitResult{code: uint32(state.ExitCode())}
+		}
+		return exitResult{code: 255, signal: exitSignal(state)}
+	}
 }
 
 func startPiped(cmd *exec.Cmd) (*shellChild, error) {
@@ -119,7 +142,7 @@ func startPiped(cmd *exec.Cmd) (*shellChild, error) {
 		return nil, err
 	}
 	defer rIn.Close()
-	child := &shellChild{cmd: cmd, stdin: wIn}
+	child := &shellChild{collect: collectCmd(cmd), stdin: wIn}
 	ok := false
 	defer func() {
 		if !ok {
@@ -166,14 +189,17 @@ func (p *shellChild) signal(name string) bool {
 	return !p.exited && p.proc.Signal(name)
 }
 
-func (p *shellChild) wait() *os.ProcessState {
-	_ = p.cmd.Wait()
+func (p *shellChild) wait() exitResult {
+	result := p.collect()
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	p.proc.Kill() // Reap remaining group/job members even if the shell exited normally.
 	p.proc.Close()
 	p.exited = true
-	return p.cmd.ProcessState
+	p.mu.Unlock()
+	if p.finish != nil {
+		p.finish()
+	}
+	return result
 }
 
 func (p *shellChild) serve(ch ssh.Channel, requests <-chan *ssh.Request) {
@@ -191,7 +217,7 @@ func (p *shellChild) serve(ch ssh.Channel, requests <-chan *ssh.Request) {
 	if p.stderr != nil {
 		output.Go(func() { _, _ = io.Copy(ch.Stderr(), p.stderr) })
 	}
-	done := make(chan *os.ProcessState, 1)
+	done := make(chan exitResult, 1)
 	go func() {
 		state := p.wait()
 		output.Wait()
@@ -223,19 +249,15 @@ func (p *shellChild) serve(ch ssh.Channel, requests <-chan *ssh.Request) {
 	}
 }
 
-func sendExit(ch ssh.Channel, state *os.ProcessState) {
-	if sig := exitSignal(state); sig != "" {
+func sendExit(ch ssh.Channel, result exitResult) {
+	if result.signal != "" {
 		_, _ = ch.SendRequest("exit-signal", false, ssh.Marshal(struct {
 			Name     string
 			Core     bool
 			Message  string
 			Language string
-		}{Name: sig}))
+		}{Name: result.signal}))
 		return
 	}
-	code := 255
-	if state != nil && state.ExitCode() >= 0 {
-		code = state.ExitCode()
-	}
-	_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{uint32(code)}))
+	_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{result.code}))
 }

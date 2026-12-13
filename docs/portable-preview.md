@@ -1,8 +1,8 @@
 # SSH-Any portable command preview
 
 This is a phase 2 development build. It supports per-run authorization,
-standard SSH remote commands without a preset command list, and a native Linux
-terminal. The Windows terminal and automatic discovery are still in development.
+standard SSH remote commands without a preset command list, and native Linux
+and Windows terminals (Windows requires ConPTY). Automatic discovery is still in development.
 The phase 1 release is unchanged.
 
 1. In the built package, run the initializer for the controller's platform from
