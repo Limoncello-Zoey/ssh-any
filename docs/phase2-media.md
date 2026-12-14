@@ -66,6 +66,15 @@ has not yet independently confirmed B's volume UUID (`E2C5-082C`), mount, or
 ARM64 launch. Do not infer a USB fault from the SSH symptom. Resume by
 identifying the volume rather than assuming the old device name or mount path.
 
+After the Pi restarted at 22:15:58 on December 14, 2026 (China Standard Time),
+management SSH recovered. A was disconnected. B enumerated at 22:21:54 as
+SuperSpeed USB mass storage and mounted as exFAT with the expected UUID
+`E2C5-082C`. The phase 1 and `7873443` manifests passed, and the ARM64 launcher
+executed `-h` directly from B. No USB reset, overcurrent, undervoltage, or I/O
+error was observed in the checked insertion window. The previous boot journal
+was not retained, so this does not diagnose the earlier black screen. An
+approved SSH session from B itself remains to be verified.
+
 The ARM64 build of `TestMediaBinaryWithUnwritableHome` also passed natively on
 the Pi against this VFAT copy. As the non-root account, the test confirmed it
 could not create a file in `/sys`, assigned `/sys` as the controlled process's
