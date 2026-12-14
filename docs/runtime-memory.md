@@ -22,6 +22,7 @@
 - M5m：`7873443` Pi→Windows 原生有线 IPv6 复验通过：自动发现、核验指纹、同会话两条命令；Pi OpenSSH `-tt` 连续发命令后立即结束输入，Windows `cmd.exe` 展开 `%COMSPEC%` 并正常退出。未改网络，测试服务、密钥及临时配置已清理，两盘校验与 Tailscale 管理正常。此轮不解释先前 TCP 超时，也不替代热点复测或自然语言 Agent 验收。
 - [同盘换机](phase2-media.md#same-drive-field-check-in-progress)：Windows 侧已校验并卸载 B；用户确认 B 已插入 Pi、A 换了 USB 口。Pi 可经 Tailscale 应答，但管理 SSH 在密钥交换前被关闭，多次重试相同。Pi 侧卷标识与 ARM64 启动仍待独立核验，未将故障归因于换口。
 - Agent 流程明确区分首次接入与 `Connected:false` 但仍有 `RunID` 的掉线状态，补齐撤销后断开和重启后重新授权的指引。[双向 Agent 现场验收步骤](portable-tests.md#agent-field-procedure-run-once-in-each-physical-role) 已写明；未作为实机通过记录。
+- 从 `663a92c` 干净源码离线构建 `dist/phase2-docs-663a92c`，18 项校验通过，九个程序与实测的 `7873443` 逐字节相同；新版 Agent 指南已入包，尚未写入两盘。树莓派管理 SSH 仍在握手前断开，等待本地恢复。
 - 只读日志复核：`eth0` 原生配置反复开始 45 秒 DHCPv4 事务并以 `ip-config-unavailable` 失败，未改配置。[二期有线现场步骤](portable-tests.md#ethernet-field-procedure-insertion-and-same-run-recovery) 分别记录首次插线、掉线、同身份自动恢复和手动重发现。
 - 本机 `/mnt/e` 为 exFAT。树莓派 `/media/zoey/5CB2-F83E` 为 VFAT，已实测普通用户执行脚本和 ARM64 程序。
 - M5b ARM64 补验：树莓派从 VFAT 执行 `7873443`，普通用户以不可写 `/sys` 作 HOME 和工作目录，核验临时指纹后 SSH 回环连接、`whoami`、临时公钥及测试进程清理、盘上清单前后校验均通过。仍不是同一物理盘换机。

@@ -73,3 +73,12 @@ home and working directory, then approved and pinned a loopback SSH connection
 and checked `whoami`. The test key was removed, and the media manifest passed
 both before and after the test. Loopback kept the test separate from the
 Ethernet and hotspot results.
+
+## Local documentation refresh 663a92c
+
+`dist/phase2-docs-663a92c` was built offline from a clean archive. All 18
+manifest entries passed, and all nine executables were byte-identical to
+`7873443`. The refresh includes the updated Agent recovery guide and field
+procedure; it contains no operator key. The manifest SHA-256 is
+`2bc05e01a4b8009d8b4627f3210d2d9ffec3eae1c86fb122d9f8933b9af3f28e`.
+This is a local build, not a deployment to either drive or a field pass.
