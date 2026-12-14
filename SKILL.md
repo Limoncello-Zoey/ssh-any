@@ -10,9 +10,13 @@ Windows). Use the controller native to the operating system and network path;
 in WSL, use the Windows binary for Windows-owned links. From a source checkout,
 build the package with `bash scripts/build-portable.sh` if it is not built yet.
 
-1. Run `status` first. Reuse an active connection to the intended device; report
-   the authenticated account and platform. An access-only request is complete at
-   this point. Do not invent a remote task or transfer a test file.
+1. Run `status` first. If `Connected` is true for the intended device, reuse it
+   and report the authenticated account, platform, and selected path. A request
+   just to connect is complete once the connection is verified. Do not invent
+   a remote task or transfer a test file. If `Connected` is false but `RunID`
+   is nonempty, a previous approval is still tracked locally; follow step 4
+   rather than starting another connection. If the retained session belongs
+   to a different device, confirm before disconnecting it to switch targets.
 2. For first access, the person at the device must launch the portable host and
    approve the displayed account and SSH scope. Ask for the displayed **Host key**
    fingerprint, not the operator fingerprint. Do not trust a fingerprint learned
@@ -29,9 +33,14 @@ build the package with `bash scripts/build-portable.sh` if it is not built yet.
    Linux and `cmd.exe` syntax on Windows. For a human terminal, run
    `ssh -F <Config from status> ssh-any` with the native OpenSSH client.
 4. If the link drops, use `status` to see whether recovery succeeded; use
-   `rediscover` to actively look for the same approved run. The tool retains the
-   original link restriction. A host restart requires fresh approval and
-   fingerprint verification. Never replay a command with an unknown outcome.
+   `rediscover` to actively look for the same approved run. The tool retains
+   the original link restriction. A tracked `RunID` alone does not mean the
+   device is reachable or authorization is still valid. If the operator says
+   access was revoked or declined, stop trying and run `disconnect` to clear
+   the old session. If the host restarted and the user wants to reconnect,
+   disconnect the stale session and follow step 2 with fresh approval and
+   the new displayed fingerprint. Never replay a command with an unknown
+   outcome.
 5. Run `disconnect` to end the Agent connection and remove its profile. Close
    any separate OpenSSH terminals as well; closing the host application revokes
    access for all clients.

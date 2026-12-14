@@ -39,6 +39,36 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 | M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Independent Windows-to-Pi Ethernet and hotspot sessions passed. Reverse hotspot SSH passed with paced input on `1924181`; its repeat on `7873443` timed out. Physical start-before-insertion passed in M5k; same-run unplug/replug and recovery with a new listener port passed in M5l. IP readdressing and recovery passed separately in the isolated M5a tests; no physical IP change was observed in M5l. |
 | M5 | Phone hotspot, tested last; retain working phase 1 media | Pending |
 
+## Agent field procedure: run once in each physical role
+
+Use a real Agent session with the package's root `SKILL.md`, a disposable
+operator identity, and the controller native to the controlling machine.
+Repeat with Windows and the Pi as controller in turn. Verify the management
+connection separately; it is not the path under test.
+
+1. Start from an empty controller `status`. Approve the portable host locally.
+   Ask the Agent only to connect, supplying the host's displayed fingerprint
+   when asked. Verify the Agent reports the authenticated account, platform,
+   and tested link. Its tool trace should show `status` and a pinned `connect`,
+   but no task command or file transfer.
+2. In a separate turn, ask for a previously unspecified, read-only operation
+   appropriate to the remote platform. Check its result and exit status, verify
+   that `RunID` and `Fingerprint` match step 1, and confirm the trace shows no
+   new pairing. Do not use the result of a scripted controller run as Agent
+   evidence.
+3. With both processes running, interrupt and restore the tested link. Observe
+   `Connected:false` with the original `RunID` before restoration. Ask the Agent
+   to check or restore access. Verify that it uses `status` and, if needed,
+   `rediscover`, does not issue a fresh `connect`, and resumes the same run.
+   Check that no command with an unknown result is replayed.
+4. Close the host to revoke authorization, tell the Agent it was closed, and
+   verify it stops trying to reconnect and clears the profile with `disconnect`.
+   Restart the host only for a fresh-approval test; compare identities without
+   logging keys. The old approval must not attach to the new run.
+
+Record the controller platform, host platform, actual link, and outcome of
+each turn. This procedure is not yet a field pass.
+
 ## Ethernet field procedure: insertion and same-run recovery
 
 An evening preflight on December 14 verified that `7873443` starts with no
