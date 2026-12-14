@@ -29,15 +29,16 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 | M5i | Candidate `7873443`: Windows to Raspberry Pi on native Ethernet | When Pi `eth0` had naturally acquired a link-local IPv6 address, Windows discovered it on Ethernet index 21 and connected with the displayed fingerprint. One controller session ran separate account and architecture commands; native Windows OpenSSH opened `/dev/pts/0`. Disconnect, host shutdown and removal of the temporary key passed. The cable stayed connected throughout. |
 | M5k | Candidate `7873443`: start before physical cable insertion | On December 14, 2026 (China Standard Time), Pi started and waited with no carrier and the Windows native controller initially reported `waiting_for_network`. After the operator inserted the cable, Pi logged carrier at 21:43:41 and a usable link-local IPv6 address at 21:43:42. At 21:43:47 Windows was connected through its native Ethernet interface 22 using automatic discovery and the pinned host identity, and `id -un` returned the expected account. The test window ended without an observed carrier drop or disconnected SSH state, so this is not a reconnection pass. Temporary keys and host were removed; both manifests passed. |
 | M5k recovery preflight | Start a separate recovery run with the cable still connected | Windows showed Ethernet up at 1 Gbps and Pi had carrier. Pi no longer had a usable address when the host started; Windows reported no wired candidates in three attempts. The Pi journal shows Ethernet activation failing at 21:44:26, about 45 seconds after M5k insertion, followed by retries and loss of addressing despite carrier. No network settings were changed. This run never established an initial SSH session, so recovery could not be exercised. The host and temporary key were removed; both manifests and the Tailscale management path were verified. |
+| M5l | Candidate `7873443`: physical cable unplug/replug during an approved run | On December 14, 2026 (China Standard Time), after the initial wired connection and a successful `id -un`, the Pi logged carrier loss at 21:52:27 and the controller reported `Connected:false`. The operator reinserted the cable after both checks; carrier returned at 21:52:54. The original Windows controller automatically recovered via wired IPv6 with the same run ID and fingerprint, without another approval, `connect`, or `rediscover`. Both IP addresses stayed the same; the host listener port changed. The recovered session returned `aarch64`, and native OpenSSH opened `/dev/pts/0`. Temporary host, controller profile, and keys were removed; both media manifests and the separate Tailscale management path were verified. |
 | M5j | Candidate `7873443`: Raspberry Pi to Windows on native Ethernet | Local banner probes reached both Windows Ethernet listeners. The Pi controller reported `waiting_for_network` and timed out without a candidate; `eth0` was subsequently confirmed to have carrier but no address. No Pi-to-Windows connection or immediate-EOF check on this path. Both media copies verified after cleanup. |
 | M5j retry | Reverse Ethernet after Pi IPv6 link-local addressing returned | The Pi discovered the Windows wired IPv6 listener via `eth0`; Windows could read its own SSH banner on that listener. The Pi's direct TCP probe and pinned controller attempt timed out before SSH. The Pi still had the IPv6 address after cleanup. No settings were changed, both manifests verified, and the cause of the TCP timeout remains undetermined. |
 | M5h field retry | Candidate `7873443`: Raspberry Pi to Windows on existing hotspot, then immediate-EOF probe | Windows accepted local SSH banner probes on both hotspot listeners and Pi discovered both endpoints. Pi TCP probes timed out on both, so the SSH terminal was not reached. No cause established or network settings changed. Cleanup and both media manifests verified. |
 | M5 | Same physical media across multiple devices, no persistent identity | Real host checks pending |
 | M2/M3 | Standard OpenSSH terminal and commands in both physical roles, then Agent access and reconnect | Pending |
-| M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Independent Windows-to-Pi Ethernet and hotspot sessions passed. Reverse hotspot SSH passed with paced input on `1924181`; its repeat on `7873443` timed out. Physical start-before-insertion passed in M5k; same-run unplug/replug remains pending. Simulated readdressing and reconnect passed separately in M5a. |
+| M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Independent Windows-to-Pi Ethernet and hotspot sessions passed. Reverse hotspot SSH passed with paced input on `1924181`; its repeat on `7873443` timed out. Physical start-before-insertion passed in M5k; same-run unplug/replug and recovery with a new listener port passed in M5l. IP readdressing and recovery passed separately in the isolated M5a tests; no physical IP change was observed in M5l. |
 | M5 | Phone hotspot, tested last; retain working phase 1 media | Pending |
 
-## Next field run: Ethernet before insertion and same-run recovery
+## Ethernet field procedure: insertion and same-run recovery
 
 An evening preflight on December 14 verified that `7873443` starts with no
 carrier on the Pi and that the native Windows controller reports
@@ -45,10 +46,10 @@ carrier on the Pi and that the native Windows controller reports
 harness stopped on a missing local `jq` dependency; the revised harness uses
 Python's standard library and a remote stop signal. A short no-carrier retry
 verified timeout and cleanup; both media manifests still pass. First insertion
-was subsequently verified in M5k. Because this Pi's native address was only
-briefly available after insertion, prepare the next run with the cable unplugged.
-Once initial SSH succeeds, notify the operator immediately to unplug; attribute
-the recovery result only to a run with both recorded carrier loss and SSH loss.
+was subsequently verified in M5k and recovery in M5l. Because this Pi's native
+address was only briefly available after insertion, M5l started with the cable
+unplugged. Once initial SSH succeeded, the operator was prompted immediately to
+unplug. The recovery result is based on recorded carrier loss and SSH loss.
 
 On December 14, 2026 (China Standard Time), the Pi NetworkManager journal
 recorded repeated `eth0` activation attempts, each starting a 45-second DHCPv4
