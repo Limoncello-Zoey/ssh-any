@@ -37,6 +37,14 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 
 ## Next field run: Ethernet before insertion and same-run recovery
 
+An evening preflight on December 14 verified that `7873443` starts with no
+carrier on the Pi and that the native Windows controller reports
+`waiting_for_network`. No insertion was observed during the window. The first
+harness stopped on a missing local `jq` dependency; the revised harness uses
+Python's standard library and a remote stop signal. A short no-carrier retry
+verified timeout and cleanup; both media manifests still pass. First insertion
+and physical reconnection remain untested.
+
 On December 14, 2026 (China Standard Time), the Pi NetworkManager journal
 recorded repeated `eth0` activation attempts, each starting a 45-second DHCPv4
 transaction and ending with `ip-config-unavailable`. The last observed failure
