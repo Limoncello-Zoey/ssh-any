@@ -55,6 +55,17 @@ hotspot test. Both copies remained free of the temporary operator public key.
 See the [phase 2 acceptance matrix](portable-tests.md) for field results. These
 copies reside on separate physical drives; this is not the drive-swap test.
 
+### Same-drive field check (in progress)
+
+The Windows USB drive (B) was verified as exFAT with volume serial `E2C5082C`;
+both phase 1 and candidate manifests passed before WSL unmounted `E:`. The
+operator reported moving B to the Pi and reconnecting the Pi's original drive
+(A) in a different port. The Pi still responded over Tailscale, but repeated
+management connections closed before the SSH banner or key exchange. The Pi
+has not yet independently confirmed B's volume UUID (`E2C5-082C`), mount, or
+ARM64 launch. Do not infer a USB fault from the SSH symptom. Resume by
+identifying the volume rather than assuming the old device name or mount path.
+
 The ARM64 build of `TestMediaBinaryWithUnwritableHome` also passed natively on
 the Pi against this VFAT copy. As the non-root account, the test confirmed it
 could not create a file in `/sys`, assigned `/sys` as the controlled process's
