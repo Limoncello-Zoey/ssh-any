@@ -67,7 +67,22 @@ connection separately; it is not the path under test.
    logging keys. The old approval must not attach to the new run.
 
 Record the controller platform, host platform, actual link, and outcome of
-each turn. This procedure is not yet a field pass.
+each turn.
+
+**Forward Agent field observation, December 16 (China Standard Time).** The
+Windows native controller connected to the Pi ARM64 host on B over Ethernet
+IPv6 in a connect-only turn. At the user's request, the Agent approved that
+run via the separate Tailscale management SSH connection and read the host
+fingerprint from the process's output. No portable task command or transfer
+was issued. In the next turn the original RunID was retained but disconnected:
+Pi Ethernet still had carrier and had lost its address. While the unchanged
+NetworkManager profile was reactivated, `rediscover` reported another session
+operation in progress. A subsequent `status` showed the original run and
+fingerprint connected again, with the same IPv6 address and a new port. No
+fresh `connect` or command replay was issued. This shows same-run recovery,
+not real IP readdressing. There was no command in flight during this outage;
+user-directed task reuse, revocation, a fresh approval, and the reverse
+Agent direction are still pending.
 
 ## Ethernet field procedure: insertion and same-run recovery
 
