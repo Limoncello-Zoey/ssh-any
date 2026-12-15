@@ -96,8 +96,17 @@ ARM64 controller started with an empty test profile, discovered the host
 on `eth0` over Ethernet IPv6, and pinned the fingerprint from the Windows
 host output. The controller reported a Windows account and retained the
 same connected RunID and fingerprint on the immediate status check. No
-portable task ran during this connect-only step. Cross-turn use, recovery,
-and revocation remain to be verified in this direction.
+portable task ran during this connect-only step. In a later Agent turn, Pi
+Ethernet lost its address and `status` showed the original run disconnected.
+Reactivating the existing NetworkManager profile restored the link, and
+`status` showed the original RunID and fingerprint connected on `eth0`.
+The Agent then reused the session for the read-only `ver` check (selected
+by the Agent, not separately requested by the user). After Windows host
+exit, the original run was disconnected, and `disconnect` cleared the
+profile. The next launch displayed a different fingerprint; the host did
+not listen after approval was declined. Temporary keys were removed and B
+passed its candidate checksum again. No command was in flight during the
+observed outage; the no-replay regression remains covered by M5a.
 
 ## Ethernet field procedure: insertion and same-run recovery
 
