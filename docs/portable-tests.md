@@ -35,8 +35,9 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 | M5m | Candidate `7873443`: reverse Ethernet and Windows terminal with immediate input EOF | Without changing network settings, the Pi discovered the Windows wired IPv6 listener on `eth0`, read its SSH banner, and established a fingerprint-pinned controller session. The same session ran separate account and architecture commands. Pi OpenSSH `-tt` sent both `cmd.exe` commands without delays, closed input, received the expanded `%COMSPEC%` marker and exited successfully. The Windows host and Pi controller were stopped, the disposable key was removed, and both media manifests plus the separate Tailscale management path were verified. This pass does not establish the cause of previous TCP timeouts or retest the reverse hotspot. |
 | M5h field retry | Candidate `7873443`: Raspberry Pi to Windows on existing hotspot, then immediate-EOF probe | Windows accepted local SSH banner probes on both hotspot listeners and Pi discovered both endpoints. Pi TCP probes timed out on both, so the SSH terminal was not reached. No cause established or network settings changed. Cleanup and both media manifests verified. |
 | M5n | Same physical media across multiple devices, no persistent identity | Drive B (`E2C5-082C`) previously hosted the Windows `1924181` session and verified the `7873443` package. After moving B to the Pi, the `7873443` ARM64 host on B passed refusal, pinned discovery and SSH on native Ethernet IPv6, same-session commands, native Windows OpenSSH PTY, exit revocation and key removal. Both manifests verified after cleanup. See [same-drive results](phase2-media.md#same-drive-field-check). |
+| M5o | Candidate `7873443`: fresh Windows hotspot, both physical directions | Windows native controller discovered the B-drive Pi host over Wi-Fi and completed pinned SSH, separate commands, native OpenSSH PTY and revocation. The Pi native controller then discovered the Windows host over hotspot IPv4 and scoped IPv6 on `wlan0`; both reached the SSH banner. The pinned IPv4 session ran two commands and the Windows PTY drained immediately closed input. Refusal, disconnect, temporary process and key removal, and B's two manifests passed. See [field notes](#windows-hotspot-retest). |
 | M2/M3 | Standard OpenSSH terminal and commands in both physical roles, then Agent access and reconnect | Native OpenSSH and controller commands passed in both physical roles on Ethernet (`7873443`, M5i/M5l/M5m). These scripted checks do not establish the separate natural-language Agent workflow, which remains pending. |
-| M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Independent Windows-to-Pi Ethernet and hotspot sessions passed. Reverse hotspot SSH passed with paced input on `1924181`; its repeat on `7873443` timed out. Physical start-before-insertion passed in M5k; same-run unplug/replug and recovery with a new listener port passed in M5l. IP readdressing and recovery passed separately in the isolated M5a tests; no physical IP change was observed in M5l. |
+| M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Independent Ethernet and Windows hotspot sessions passed in both directions. Reverse hotspot SSH previously timed out on `7873443`; M5o passed on that candidate after recreating the hotspot. Physical start-before-insertion passed in M5k; same-run unplug/replug and recovery with a new listener port passed in M5l. IP readdressing and recovery passed separately in the isolated M5a tests; no physical IP change was observed in M5l. |
 | M5 | Phone hotspot, tested last; retain working phase 1 media | Pending |
 
 ## Agent field procedure: run once in each physical role
@@ -107,6 +108,32 @@ profile. The next launch displayed a different fingerprint; the host did
 not listen after approval was declined. Temporary keys were removed and B
 passed its candidate checksum again. No command was in flight during the
 observed outage; the no-replay regression remains covered by M5a.
+
+## Windows hotspot retest
+
+On December 16, 2026, the Pi first associated to the Windows hotspot but did
+not obtain a DHCP lease; the Windows hotspot adapter then only had an IPv4
+link-local address. A local fallback restored the original Pi Wi-Fi. After
+restarting the Windows hotspot, its adapter had `192.168.137.1/24` and the
+Pi obtained `192.168.137.29/24` normally. No static address or firewall rule
+was added. This explains why the first association was insufficient to start
+this test; the cause of the earlier reverse TCP timeouts remains unconfirmed.
+
+In the forward test, the native Windows controller connected to the Pi host
+running directly from B (`E2C5-082C`). In the reverse test, the native Pi
+controller came from B and the Windows host ran from a checked temporary copy
+of the same `7873443` candidate. The Pi saw both hotspot paths and read an SSH
+banner over each; only IPv4 carried the subsequent pinned SSH session. Two
+separate calls ran `whoami` and read the Windows processor architecture. Pi
+OpenSSH sent the terminal input with no delay, closed input immediately, read
+the expanded `%COMSPEC%`, and exited successfully. Disconnect removed the
+profile; the old invocation was rejected. The temporary Windows process and
+operator identity were removed. B's phase 1 (30 entries) and phase 2 (18
+entries) manifests passed. At 05:07 CST the local fallback restored the Pi
+to `NKU_WLAN`; management SSH still used Tailscale. The Windows hotspot
+was turned off, its public route still used `WLAN`, and a native HTTPS
+probe returned 200. This retest establishes hotspot connectivity at the addresses obtained in
+this run; it did not exercise a mid-session IP address change.
 
 ## Ethernet field procedure: insertion and same-run recovery
 
