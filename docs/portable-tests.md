@@ -81,8 +81,15 @@ operation in progress. A subsequent `status` showed the original run and
 fingerprint connected again, with the same IPv6 address and a new port. No
 fresh `connect` or command replay was issued. This shows same-run recovery,
 not real IP readdressing. There was no command in flight during this outage;
-user-directed task reuse, revocation, a fresh approval, and the reverse
-Agent direction are still pending.
+in-flight command replay was not exercised in this field observation.
+A later Agent turn reused the same RunID and fingerprint for an Agent-selected
+read-only free-space check on B. The command finished successfully; this
+was a cross-turn practice check, not a separately user-specified command.
+After host shutdown the controller reported the original run disconnected;
+`disconnect` cleared the profile. Restart displayed a different fingerprint,
+and declining the new approval started no listener. The temporary identities
+and test files were removed and the candidate manifest passed again. Reverse
+Agent field testing remains pending.
 
 ## Ethernet field procedure: insertion and same-run recovery
 
