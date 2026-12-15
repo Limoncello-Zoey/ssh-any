@@ -20,8 +20,9 @@
 - M5k 恢复预检：21:43:41 插线后约 45 秒，Pi 有线原生配置失败并丢失地址，两端仍有载波。保持插线启动的复验未能先建 SSH；临时服务和钥匙均已清理，保留原生网络配置。
 - M5l：2026-12-14 21:52（北京时间）实物拔线后确认载波消失和 SSH 断开；插回后 Windows 自动经有线 IPv6 恢复同一 RunID 和指纹，不重新授权，命令及 OpenSSH PTY 通过。IP 不变、监听端口变化；改 IP 恢复已有 M5a 隔离证据，本轮不计实机改址。进程、临时配置和钥匙已清理，两盘校验与 Tailscale 管理正常。下一步复核反向接入，再做 Agent 双向、同盘换机与手机热点。
 - M5m：`7873443` Pi→Windows 原生有线 IPv6 复验通过：自动发现、核验指纹、同会话两条命令；Pi OpenSSH `-tt` 连续发命令后立即结束输入，Windows `cmd.exe` 展开 `%COMSPEC%` 并正常退出。未改网络，测试服务、密钥及临时配置已清理，两盘校验与 Tailscale 管理正常。此轮不解释先前 TCP 超时，也不替代热点复测或自然语言 Agent 验收。
-- [同盘换机](phase2-media.md#same-drive-field-check-in-progress)：2026-12-14 22:15:58（北京时间）Pi 启动后管理 SSH 恢复。A 未接，22:21:54 B 单盘插入并正常枚举，UUID 与 Windows 一致，一期和 `7873443` 校验通过，从 B 直接运行 ARM64 `-h` 成功，授权后的 SSH 会话仍待实测。插入窗口未见 USB 重置、过流、欠压或 I/O 错误，`get_throttled=0x0`，SoC 57–58°C；上次启动日志未保留，黑屏根因未确认。
-- 2026-12-16 04:16–04:18（北京时间）同盘验收预检：Windows 原生及 WSL 对树莓派管理 TCP/22 均超时，Tailscale ping 超时，状态仍显示中继；E: 无就绪卷，本次未能核实 B 在 Pi 上的挂载。Windows 本地 `7873443` 18 项校验与隔离主控空状态通过；[恢复后按 UUID 验收 B 盘](phase2-media.md#same-drive-field-check-in-progress)。
+- [同盘换机](phase2-media.md#same-drive-field-check)：2026-12-14 22:15:58（北京时间）Pi 启动后管理 SSH 恢复。A 未接，22:21:54 B 单盘插入并正常枚举，UUID 与 Windows 一致，一期和 `7873443` 校验通过，从 B 直接运行 ARM64 `-h` 成功，授权后的 SSH 会话仍待实测。插入窗口未见 USB 重置、过流、欠压或 I/O 错误，`get_throttled=0x0`，SoC 57–58°C；上次启动日志未保留，黑屏根因未确认。
+- 2026-12-16 04:16–04:18（北京时间）同盘验收预检：Windows 原生及 WSL 对树莓派管理 TCP/22 均超时，Tailscale ping 超时，状态仍显示中继；E: 无就绪卷，本次未能核实 B 在 Pi 上的挂载。Windows 本地 `7873443` 18 项校验与隔离主控空状态通过；[恢复后按 UUID 验收 B 盘](phase2-media.md#same-drive-field-check)。
+- M5n 同盘换机：2026-12-16 04:26 恢复 Tailscale 管理，UUID E2C5-082C 仍挂载于树莓派。04:28 从 B 直接启动 `7873443` ARM64 Host，Windows 原生有线 IPv6 自动发现、核验指纹、同会话两条命令、OpenSSH PTY 和关闭撤销均通过，临时密钥和配置清理，一期 30 项和二期 18 项复验通过。原 WLAN 尝试无候选，未更改网络、未复测电脑热点。已结合 B 在 Windows 上的 `1924181` 授权实测；下一步为真实 Agent 多轮双向验收。
 - Agent 流程明确区分首次接入与 `Connected:false` 但仍有 `RunID` 的掉线状态，补齐撤销后断开和重启后重新授权的指引。[双向 Agent 现场验收步骤](portable-tests.md#agent-field-procedure-run-once-in-each-physical-role) 已写明；未作为实机通过记录。
 - 从 `663a92c` 干净源码离线构建 `dist/phase2-docs-663a92c`，18 项校验通过，九个程序与实测的 `7873443` 逐字节相同；新版 Agent 指南已入包，尚未写入两盘。树莓派管理 SSH 仍在握手前断开，等待本地恢复。
 - 只读日志复核：`eth0` 原生配置反复开始 45 秒 DHCPv4 事务并以 `ip-config-unavailable` 失败，未改配置。[二期有线现场步骤](portable-tests.md#ethernet-field-procedure-insertion-and-same-run-recovery) 分别记录首次插线、掉线、同身份自动恢复和手动重发现。

@@ -55,7 +55,7 @@ hotspot test. Both copies remained free of the temporary operator public key.
 See the [phase 2 acceptance matrix](portable-tests.md) for field results. These
 copies reside on separate physical drives; this is not the drive-swap test.
 
-### Same-drive field check (in progress)
+### Same-drive field check
 
 The Windows USB drive (B) was verified as exFAT with volume serial `E2C5082C`;
 both phase 1 and candidate manifests passed before WSL unmounted `E:`. The
@@ -81,21 +81,24 @@ no ready volume. This attempt could not recheck B's mount or start the field
 session. The local `7873443` manifest passed all 18 checks, and its native
 Windows controller reported an empty session with an isolated profile.
 
-Once management SSH works again, resume the field check in this order:
+Management SSH recovered over `tailscale0` on December 16 at 04:26 China
+Standard Time. The Pi mounted B (`E2C5-082C`) at `/media/zoey/E2C5-082C1`;
+phase 1 and `7873443` checks passed again. On the existing WLAN, refusal
+and approval ran directly from B but Windows found no candidate. No network
+settings were changed. This was not the Windows hotspot retest.
 
-1. On the Pi, obtain the mount point and filesystem with
-   `findmnt -rn -S UUID=E2C5-082C -o TARGET,FSTYPE`. Check that management
-   routes over `tailscale0` and identify the separate physical test link.
-   Check the phase 1 and candidate hashes on B before starting the host.
-2. Use the local verified Windows controller and a disposable operator
-   identity. Launch the ARM64 host directly from B, approve its displayed
-   SSH scope, and pin the fingerprint printed by that local host process.
-   Use the selected physical link for discovery and SSH. Record the
-   authenticated account, reuse one session for separate commands, and
-   check a native Windows OpenSSH terminal.
-3. Close the host to revoke access and confirm the old session fails.
-   Disconnect the controller, remove the disposable keys and profile,
-   and recheck both manifests and the separate management connection.
+At 04:28, the approved ARM64 host ran directly from B while the verified
+Windows `7873443` controller discovered it on native Ethernet IPv6 (interface
+22) and pinned the displayed host key. Separate commands on one session
+returned `zoey` and `aarch64`, and native Windows OpenSSH opened `/dev/pts/0`.
+After host exit, the former SSH endpoint refused the connection. The
+controller profile and test keys were removed; B passed all 30 phase 1 and
+18 phase 2 checks again, and Tailscale management was still available.
+
+This completes the Pi side of the physical drive move. On Windows the same
+B drive had previously hosted the approved `1924181` reverse hotspot session
+([M5f](portable-tests.md)) and passed the `7873443` manifest. A successful
+Windows hotspot host session directly from B on `7873443` is not claimed.
 
 The ARM64 build of `TestMediaBinaryWithUnwritableHome` also passed natively on
 the Pi against drive A's VFAT copy. As the non-root account, the test confirmed
