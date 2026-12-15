@@ -61,10 +61,9 @@ The Windows USB drive (B) was verified as exFAT with volume serial `E2C5082C`;
 both phase 1 and candidate manifests passed before WSL unmounted `E:`. The
 operator reported moving B to the Pi and reconnecting the Pi's original drive
 (A) in a different port. The Pi still responded over Tailscale, but repeated
-management connections closed before the SSH banner or key exchange. The Pi
-has not yet independently confirmed B's volume UUID (`E2C5-082C`), mount, or
-ARM64 launch. Do not infer a USB fault from the SSH symptom. Resume by
-identifying the volume rather than assuming the old device name or mount path.
+management connections closed before the SSH banner or key exchange. B's
+volume UUID, mount, and executable could not be checked during that outage.
+The SSH symptom did not establish a USB fault.
 
 After the Pi restarted at 22:15:58 on December 14, 2026 (China Standard Time),
 management SSH recovered. A was disconnected. B enumerated at 22:21:54 as
@@ -75,9 +74,32 @@ error was observed in the checked insertion window. The previous boot journal
 was not retained, so this does not diagnose the earlier black screen. An
 approved SSH session from B itself remains to be verified.
 
+On December 16, 2026, at 04:16–04:18 China Standard Time, WSL and native
+Windows TCP probes to the management SSH port timed out, as did a Tailscale
+ping, even though Tailscale status listed the Pi via a relay. Windows E: had
+no ready volume. This attempt could not recheck B's mount or start the field
+session. The local `7873443` manifest passed all 18 checks, and its native
+Windows controller reported an empty session with an isolated profile.
+
+Once management SSH works again, resume the field check in this order:
+
+1. On the Pi, obtain the mount point and filesystem with
+   `findmnt -rn -S UUID=E2C5-082C -o TARGET,FSTYPE`. Check that management
+   routes over `tailscale0` and identify the separate physical test link.
+   Check the phase 1 and candidate hashes on B before starting the host.
+2. Use the local verified Windows controller and a disposable operator
+   identity. Launch the ARM64 host directly from B, approve its displayed
+   SSH scope, and pin the fingerprint printed by that local host process.
+   Use the selected physical link for discovery and SSH. Record the
+   authenticated account, reuse one session for separate commands, and
+   check a native Windows OpenSSH terminal.
+3. Close the host to revoke access and confirm the old session fails.
+   Disconnect the controller, remove the disposable keys and profile,
+   and recheck both manifests and the separate management connection.
+
 The ARM64 build of `TestMediaBinaryWithUnwritableHome` also passed natively on
-the Pi against this VFAT copy. As the non-root account, the test confirmed it
-could not create a file in `/sys`, assigned `/sys` as the controlled process's
+the Pi against drive A's VFAT copy. As the non-root account, the test confirmed
+it could not create a file in `/sys`, assigned `/sys` as the controlled process's
 home and working directory, then approved and pinned a loopback SSH connection
 and checked `whoami`. The test key was removed, and the media manifest passed
 both before and after the test. Loopback kept the test separate from the
