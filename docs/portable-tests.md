@@ -39,7 +39,7 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 | M5p / W03 | Real Wi-Fi disconnect, new DHCP address, and recovery under the same approval | The Windows native controller lost its pinned session to the Pi host on B, then recovered automatically after the Pi acquired a different IPv4 address on the same hotspot. The run ID and host fingerprint stayed the same. A fresh scan excluded the prior endpoint; a read-only command on the recovered session passed. See [field notes](#same-approval-after-a-real-wi-fi-address-change). |
 | M2/M3 | Standard OpenSSH terminal and commands in both physical roles, then Agent access and reconnect | Native OpenSSH and controller commands passed in both physical roles on Ethernet (`7873443`, M5i/M5l/M5m). These scripted checks do not establish the separate natural-language Agent workflow, which remains pending. |
 | M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Independent Ethernet and Windows hotspot sessions passed in both directions. Reverse hotspot SSH previously timed out on `7873443`; M5o passed on that candidate after recreating the hotspot. Physical start-before-insertion passed in M5k; same-run unplug/replug and recovery with a new listener port passed in M5l. IP readdressing passed in isolated M5a and on real Wi-Fi in M5p; there was no IP change in M5l. |
-| M5 | Phone hotspot, tested last; retain working phase 1 media | Pending |
+| M5q / W05 | Phone hotspot, last network scenario | Both devices obtained native Wi-Fi addresses on the phone hotspot. Windows discovered the Pi over IPv4 and IPv6 and pinned SSH over IPv4; the Pi discovered Windows over both families and pinned SSH over IPv6 after both initial direct TCP probes timed out. Both directions passed commands, native PTY and revocation. See [field results](#phone-hotspot-field-results). |
 
 ## Agent field procedure: run once in each physical role
 
@@ -183,6 +183,31 @@ Windows native HTTPS probe returned 200.
 4. Revoke, clean up temporary identities and any temporary hotspot profiles,
    recheck B, and restore the original Windows and Pi WLANs. Verify the
    Windows public path and Tailscale management before stopping the fallback.
+
+## Phone hotspot field results
+
+On December 16, 2026, both devices joined the same physical phone hotspot
+and obtained native addresses on `10.106.216.0/24`. The Windows-hosted
+hotspot was off. Windows HTTPS returned 200 while on the phone hotspot.
+The Pi management session stayed separate on Tailscale.
+
+- Windows → Pi: the native Windows controller found the B-drive ARM64 host
+  on `WLAN` (interface 11) over both IPv4 and scoped IPv6. The pinned IPv4
+  session ran two separate commands; native OpenSSH allocated `/dev/pts/0`.
+  Host exit revoked the old endpoint and the temporary profile was cleared.
+- Pi → Windows: the B-drive ARM64 controller found the native Windows host
+  on `wlan0` over both families. Two initial two-second direct TCP probes
+  timed out. A subsequent fingerprint-pinned IPv6 connection succeeded
+  without changing network settings, ran two commands, and opened native
+  `cmd.exe` via OpenSSH with immediate input EOF. The temporary process,
+  operator key, and controller profile were removed. This shows a working
+  IPv6 path in that run; the IPv4 SSH path and the cause of those initial
+  timeouts were not established.
+
+Both devices returned to `NKU_WLAN`; the Pi used its local restore service,
+and Windows rejoined after disconnecting from the phone hotspot. Both
+experimental Wi-Fi profiles were removed. Tailscale SSH and the Windows
+native HTTPS probe were verified again. Both B manifests passed.
 
 ## Ethernet field procedure: insertion and same-run recovery
 
