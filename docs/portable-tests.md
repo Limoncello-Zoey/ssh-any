@@ -36,8 +36,9 @@ its results are not phase 2 passes. Do not preconfigure interfaces to pass tests
 | M5h field retry | Candidate `7873443`: Raspberry Pi to Windows on existing hotspot, then immediate-EOF probe | Windows accepted local SSH banner probes on both hotspot listeners and Pi discovered both endpoints. Pi TCP probes timed out on both, so the SSH terminal was not reached. No cause established or network settings changed. Cleanup and both media manifests verified. |
 | M5n | Same physical media across multiple devices, no persistent identity | Drive B (`E2C5-082C`) previously hosted the Windows `1924181` session and verified the `7873443` package. After moving B to the Pi, the `7873443` ARM64 host on B passed refusal, pinned discovery and SSH on native Ethernet IPv6, same-session commands, native Windows OpenSSH PTY, exit revocation and key removal. Both manifests verified after cleanup. See [same-drive results](phase2-media.md#same-drive-field-check). |
 | M5o | Candidate `7873443`: fresh Windows hotspot, both physical directions | Windows native controller discovered the B-drive Pi host over Wi-Fi and completed pinned SSH, separate commands, native OpenSSH PTY and revocation. The Pi native controller then discovered the Windows host over hotspot IPv4 and scoped IPv6 on `wlan0`; both reached the SSH banner. The pinned IPv4 session ran two commands and the Windows PTY drained immediately closed input. Refusal, disconnect, temporary process and key removal, and B's two manifests passed. See [field notes](#windows-hotspot-retest). |
+| M5p / W03 | Real Wi-Fi disconnect, new DHCP address, and recovery under the same approval | The Windows native controller lost its pinned session to the Pi host on B, then recovered automatically after the Pi acquired a different IPv4 address on the same hotspot. The run ID and host fingerprint stayed the same. A fresh scan excluded the prior endpoint; a read-only command on the recovered session passed. See [field notes](#same-approval-after-a-real-wi-fi-address-change). |
 | M2/M3 | Standard OpenSSH terminal and commands in both physical roles, then Agent access and reconnect | Native OpenSSH and controller commands passed in both physical roles on Ethernet (`7873443`, M5i/M5l/M5m). These scripted checks do not establish the separate natural-language Agent workflow, which remains pending. |
-| M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Independent Ethernet and Windows hotspot sessions passed in both directions. Reverse hotspot SSH previously timed out on `7873443`; M5o passed on that candidate after recreating the hotspot. Physical start-before-insertion passed in M5k; same-run unplug/replug and recovery with a new listener port passed in M5l. IP readdressing and recovery passed separately in the isolated M5a tests; no physical IP change was observed in M5l. |
+| M4/M5 | Independent Ethernet and Wi-Fi, including Ethernet before insertion and same-run address changes | Independent Ethernet and Windows hotspot sessions passed in both directions. Reverse hotspot SSH previously timed out on `7873443`; M5o passed on that candidate after recreating the hotspot. Physical start-before-insertion passed in M5k; same-run unplug/replug and recovery with a new listener port passed in M5l. IP readdressing passed in isolated M5a and on real Wi-Fi in M5p; there was no IP change in M5l. |
 | M5 | Phone hotspot, tested last; retain working phase 1 media | Pending |
 
 ## Agent field procedure: run once in each physical role
@@ -134,6 +135,54 @@ to `NKU_WLAN`; management SSH still used Tailscale. The Windows hotspot
 was turned off, its public route still used `WLAN`, and a native HTTPS
 probe returned 200. This retest establishes hotspot connectivity at the addresses obtained in
 this run; it did not exercise a mid-session IP address change.
+
+## Same approval after a real Wi-Fi address change
+
+On December 16, 2026 (China Standard Time), the unprivileged Pi host ran
+`7873443` directly from B and kept running locally through a Wi-Fi outage.
+The native Windows controller discovered it without a supplied address and
+pinned the host's fingerprint. To obtain a different DHCP lease on the same
+Windows hotspot, the Pi deliberately disconnected `wlan0` for 12 seconds, then
+rejoined using a temporary copy of its hotspot profile with a randomized MAC
+and MAC-based DHCP client identity. This forced a new DHCP client identity,
+without assigning an address or changing the DHCP server or firewall.
+
+Windows `status` reported `Connected:false` with the original RunID while
+Wi-Fi was down. Repeated `status` checks then showed the original RunID and
+fingerprint connected on the same Windows hotspot adapter, at a Pi IPv4
+address that changed from `192.168.137.29` to `192.168.137.108`. The operator
+did not reapprove the host, restart it, reconnect, or issue `rediscover`.
+The fresh scan saw the new endpoint and no longer saw the old one, and
+`uname -m` on the recovered session returned `aarch64`. There was no command
+in flight during the outage; M5a separately covers no replay.
+
+Host exit revoked the session. The temporary identity and profile were
+removed and both B manifests passed (30 and 18 entries). The Pi returned to
+`NKU_WLAN` with Tailscale SSH available. The temporary Wi-Fi profile and
+fallback timer were removed, the Windows hotspot was stopped, and the
+Windows native HTTPS probe returned 200.
+
+## Phone hotspot field procedure
+
+1. Record Windows' current WLAN and confirm the Pi management route uses
+   Tailscale over Wi-Fi. Verify B is mounted and stage temporary identities;
+   keep the original WLAN profiles. Arrange and verify a Pi-local timer that
+   restores the original Wi-Fi before either device changes networks.
+2. Join the same phone hotspot natively on Windows and Pi. Enter any Wi-Fi
+   secret locally. Record the assigned addresses, their interfaces, and the
+   Windows public route. Require the tested route to use the phone hotspot
+   subnet and interface, never Ethernet or Tailscale.
+3. In each direction, start a fresh approved host and controller profile.
+   Record automatic discovery and native TCP to the known test listener
+   separately, then verify its displayed fingerprint, run read-only commands
+   and open a native PTY. If discovery is absent but TCP is reachable, try a
+   fingerprint-pinned explicit endpoint as a separate diagnostic. If TCP also
+   fails, record reachability and discovery separately; do not infer client
+   isolation from a failed scan or ping alone. Do not change the firewall or
+   assign addresses to force a pass.
+4. Revoke, clean up temporary identities and any temporary hotspot profiles,
+   recheck B, and restore the original Windows and Pi WLANs. Verify the
+   Windows public path and Tailscale management before stopping the fallback.
 
 ## Ethernet field procedure: insertion and same-run recovery
 
