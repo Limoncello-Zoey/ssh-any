@@ -1,6 +1,6 @@
 # SSH-Any 运行记忆
 
-2026-12-14 一期已交付双实体 U 盘；热点双向、有线 IPv6 双向及实物拔插恢复、镜像回环已验收。按批准方案实现二期。[二期验收](portable-tests.md)：M1–M4 便携授权、通用终端、主控 Skill、双栈发现已实现。M5a–c 验证隔离双栈自动重连且不重放、[候选介质](phase2-media.md)离线构建与不可写 HOME、主控崩溃后清理；M5d 修复 Windows IPv6 入组，有线及热点接口分别取得广播和组播的本机副本。M5 实机已覆盖同盘跨设备、原生有线与电脑热点双向、改址和手机热点双向；正式包已验证并写入 B，等待 A 盘。
+2026-12-14 一期已交付双实体 U 盘；热点双向、有线 IPv6 双向及实物拔插恢复、镜像回环已验收。按批准方案实现二期。[二期验收](portable-tests.md)：M1–M4 便携授权、通用终端、主控 Skill、双栈发现已实现。M5a–c 验证隔离双栈自动重连且不重放、[候选介质](phase2-media.md)离线构建与不可写 HOME、主控崩溃后清理；M5d 修复 Windows IPv6 入组，有线及热点接口分别取得广播和组播的本机副本。M5 实机已覆盖同盘跨设备、原生有线与电脑热点双向、改址和手机热点双向；三平台正式包已在 A、B 两盘交付，两期清单复验通过。
 
 - 二期接入目标：明确授权后，普通 SSH 客户端能开交互终端，Agent 能按账户权限执行未预先登记的命令并复用连接。用户可单独唤起 Skill 接入，后续任务自定。一期固定命令模式不满足此标准，旧授权不可直接升级。
 - Windows 11 是上位机，WSL2 Ubuntu 用于开发，ARM64 树莓派通过 `ssh pi` 管理。管理前确认走无线，实验数据走各自的本地接口。
@@ -32,7 +32,7 @@
 - M5o：2026-12-16 Windows 热点首次关联未获 DHCP，树莓派本地回退成功；重启热点后获得正常地址。`7873443` 经原生热点双向接入通过；反向 `wlan0` 双栈发现及 TCP 握手、IPv4 固定指纹会话、同会话命令、Windows PTY 立即 EOF、拒绝和撤销通过。B 盘两清单复验、临时钥匙和进程清理完成；05:07 树莓派自动回到 `NKU_WLAN`，管理 SSH 正常，Windows 热点关闭且公网 HTTPS 200。见[二期复测](portable-tests.md#windows-hotspot-retest)。后续改址见 M5p。
 - M5p / W03：2026-12-16 05:12 北京时间，B 上 `7873443` Host 保持运行，树莓派无线断开后，以临时 DHCP 客户端身份重加入同一 Windows 热点，IPv4 从 `.29` 变 `.108`。Windows 观察到断开，再原 RunID/指纹自动恢复；新扫描仅见新端点，恢复后命令成功。撤销、B 两清单、临时 Wi-Fi/定时器清理、`NKU_WLAN`、Tailscale 和 Windows HTTPS 200 均核验。见[实机改址记录](portable-tests.md#same-approval-after-a-real-wi-fi-address-change)。下一步是[手机热点 W05](portable-tests.md#phone-hotspot-field-procedure)，随后正式发行。
 - M5q / W05：2026-12-16 05:18–05:19 北京时间，手机热点双向自动发现；Windows→Pi IPv4 SSH，Pi→Windows 初次双栈 TCP 超时后 IPv6 SSH 成功。命令、原生 PTY、撤销及 B 盘两清单通过。两端恢复原 WLAN 并移除临时配置，管理 SSH 和 Windows HTTPS 正常。见[现场结果](portable-tests.md#phone-hotspot-field-results)。下一步三平台正式发行和两只实体盘交付。
-- 2026-12-16 二期正式发行：源码 `98e62e8` 两次离线构建一致，正式包 `dist/SSH-Any-Phase2` 19 项校验、无密钥、九程序与 `7873443` 一致。B 盘已写入正式目录，盘上校验与 ARM64 启动、一期开箱回退校验通过。Windows 和 WSL Linux x64 正式包副本补验不可写 HOME 授权 SSH、跨进程主控与清理。A `5CB2-F83E` 未连接，待插入后写入和复核。见[发行记录](phase2-release.md)。
+- 2026-12-16 二期正式发行：源码 `98e62e8` 两次离线构建一致，正式包 `dist/SSH-Any-Phase2` 19 项校验、无密钥、九程序与 `7873443` 一致。B 盘已写入正式目录，盘上校验与 ARM64 启动、一期开箱回退校验通过。Windows 和 WSL Linux x64 正式包副本补验不可写 HOME 授权 SSH、跨进程主控与清理。A `5CB2-F83E` 在 Windows `F:` 写入同一正式包，原生 x64 Host 启动通过。A、B 两盘二期 19 项及一期 30 项独立复验一致，双盘交付完成。见[发行记录](phase2-release.md)。
 - Agent 流程明确区分首次接入与 `Connected:false` 但仍有 `RunID` 的掉线状态，补齐撤销后断开和重启后重新授权的指引。[双向 Agent 现场验收步骤](portable-tests.md#agent-field-procedure-run-once-in-each-physical-role) 已写明；未作为实机通过记录。
 - 从 `663a92c` 干净源码离线构建 `dist/phase2-docs-663a92c`，18 项校验通过，九个程序与实测的 `7873443` 逐字节相同；新版 Agent 指南已入包，尚未写入两盘。树莓派管理 SSH 仍在握手前断开，等待本地恢复。
 - 只读日志复核：`eth0` 原生配置反复开始 45 秒 DHCPv4 事务并以 `ip-config-unavailable` 失败，未改配置。[二期有线现场步骤](portable-tests.md#ethernet-field-procedure-insertion-and-same-run-recovery) 分别记录首次插线、掉线、同身份自动恢复和手动重发现。
