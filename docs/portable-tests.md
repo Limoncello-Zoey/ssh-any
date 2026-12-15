@@ -88,8 +88,16 @@ was a cross-turn practice check, not a separately user-specified command.
 After host shutdown the controller reported the original run disconnected;
 `disconnect` cleared the profile. Restart displayed a different fingerprint,
 and declining the new approval started no listener. The temporary identities
-and test files were removed and the candidate manifest passed again. Reverse
-Agent field testing remains pending.
+and test files were removed and the candidate manifest passed again.
+
+**Reverse Agent field observation, December 16 at 04:50 CST.** The Windows
+host performed refusal and then explicit delegated approval. The native Pi
+ARM64 controller started with an empty test profile, discovered the host
+on `eth0` over Ethernet IPv6, and pinned the fingerprint from the Windows
+host output. The controller reported a Windows account and retained the
+same connected RunID and fingerprint on the immediate status check. No
+portable task ran during this connect-only step. Cross-turn use, recovery,
+and revocation remain to be verified in this direction.
 
 ## Ethernet field procedure: insertion and same-run recovery
 

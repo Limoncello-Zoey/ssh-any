@@ -27,6 +27,7 @@
 - 2026-12-16 04:42（北京时间）真实 Agent 正向首次接入：按用户明确委托，经管理 SSH 从 B 盘启动并批准本次 Host，指纹取自该进程输出。Pi 有载波但无地址的一次尝试报告等待，重新启动原有有线连接配置后，经原生有线 IPv6 自动发现并核验身份，Windows 主控确认 Linux 账户 `zoey` 已连接。本轮未运行 SSH 任务或传文件；这是代为授权的单独接入轮次，非设备端人员手动批准。下轮待用户指定只读任务后核对原 RunID 及指纹。
 - 2026-12-16 04:43–04:44（北京时间）真实 Agent 正向恢复：Pi 有线仍有载波但地址撤销，Windows status 显示断开且保留原 RunID/指纹。使用原有有线配置重新激活，rediscover 遇主控后台操作占用；其后 status 核验原身份恢复、IPv6 地址未变而监听端口改变。未重新配对；掉线时无任务在跑。会话复用等用户另行指定只读任务，撤销、新授权及反向仍待验。
 - 真实 Agent 正向后续：独立轮次复用原 RunID/指纹，Agent 自选只读磁盘空间探针成功（非用户另行指定）；关闭 Host 后原会话断开，disconnect 清空，重启显示新指纹且拒绝授权不监听。已清理临时身份，B 候选校验通过。反向 Agent 验收待做。
+- 2026-12-16 04:50（北京时间）真实 Agent 反向首次接入：树莓派使用 B 盘上的原生 ARM64 主控、独立空配置，经 `eth0` 有线 IPv6 发现并核验 Windows 便携 Host。Windows 先拒绝、后按委托明确批准；本轮只接入，状态确认连接有效。反向跨轮复用、恢复、撤销仍待验。
 - Agent 流程明确区分首次接入与 `Connected:false` 但仍有 `RunID` 的掉线状态，补齐撤销后断开和重启后重新授权的指引。[双向 Agent 现场验收步骤](portable-tests.md#agent-field-procedure-run-once-in-each-physical-role) 已写明；未作为实机通过记录。
 - 从 `663a92c` 干净源码离线构建 `dist/phase2-docs-663a92c`，18 项校验通过，九个程序与实测的 `7873443` 逐字节相同；新版 Agent 指南已入包，尚未写入两盘。树莓派管理 SSH 仍在握手前断开，等待本地恢复。
 - 只读日志复核：`eth0` 原生配置反复开始 45 秒 DHCPv4 事务并以 `ip-config-unavailable` 失败，未改配置。[二期有线现场步骤](portable-tests.md#ethernet-field-procedure-insertion-and-same-run-recovery) 分别记录首次插线、掉线、同身份自动恢复和手动重发现。
