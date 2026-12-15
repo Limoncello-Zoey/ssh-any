@@ -5,6 +5,7 @@
 - 发行目录：本机 `dist/SSH-Any-Phase2`。覆盖 Windows x64、Linux x64、Linux ARM64 的 Host、主控与初始化器，包含 Skill、使用说明、兼容性表和二期现场记录。
 - `SHA256SUMS` 的 SHA-256：`07f95b657a86146ec2d44f3ec2ccc824b332764d5f07145e68fad032e5d546bb`。全部 19 个条目严格校验通过，无清单外文件或符号链接。包内密钥目录只有说明文件；九个程序逐字节等同于实测的 `7873443` 候选。
 - 离线 `go test ./...` 通过。本机以普通用户分别运行 Windows x64 与 WSL Linux x64 的正式包 Host `-h`，均正常退出；该启动检查不替代实机 SSH 会话。
+- 在 Windows x64 和 WSL Linux x64 上，用正式包的独立临时副本分别通过 `TestMediaBinaryWithUnwritableHome` 和 `TestControllerAcrossProcesses`。前者验证不可写用户目录下通过授权、核对指纹并运行 `whoami`；后者验证跨进程命令和会话恢复。Windows 主控测试从原生盘符工作目录启动，避免 `cmd.exe` 为 WSL UNC 工作目录另发诊断。测试在回环链路上进行，正式包和副本的清单复验通过，未留下临时公钥。
 
 实机依据：[二期验收](portable-tests.md)包含同只 U 盘跨设备、真实 Agent 跨轮观察、原生有线和实物拔插、Windows 热点双向、改址同授权恢复和手机热点双向。实机 Agent 的后续只读操作由 Agent 选定；实机掉线时没有在途命令，不重放由隔离测试验证。手机热点反向仅记录经 IPv6 完成的 SSH，会话前的双栈 TCP 探测有超时。适用范围见[兼容性表](phase2-compatibility.md)。
 
