@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
-output="$(realpath -m "${1:-dist/ssh-any-portable}")"
+channel=preview
+if [[ ${1:-} == --release ]]; then
+    channel=release
+    shift
+fi
+if (( $# > 1 )) || [[ ${1:-} == --* ]]; then
+    printf 'Usage: %s [--release] [output-directory]\n' "$0" >&2
+    exit 2
+fi
+default=dist/ssh-any-portable
+[[ $channel != release ]] || default=dist/SSH-Any-Phase2
+output="$(realpath -m "${1:-$default}")"
 if [[ -e "$output" ]]; then
     printf 'Refusing to overwrite: %s\n' "$output" >&2
     exit 1
@@ -22,7 +33,17 @@ build_platform linux amd64 Linux-x64 ''
 build_platform linux arm64 Linux-arm64 ''
 install -m 644 usb/resources/keys/README.txt "$stage/usb/resources/keys/README.txt"
 install -m 644 docs/portable-tests.md "$stage/docs/portable-tests.md"
-install -m 644 docs/portable-preview.md "$stage/README.md"
+if [[ $channel == release ]]; then
+    {
+        printf '# SSH-Any Phase 2\n\n'
+        printf 'Start here, then read [platform and network compatibility](docs/phase2-compatibility.md).\n\n'
+        sed -n '/^1\. In the built package/,$p' docs/portable-preview.md
+    } | sed 's@`bash scripts/build-portable.sh` builds and checks@`bash scripts/build-portable.sh --release` builds and checks@; s@`dist/ssh-any-portable`@`dist/SSH-Any-Phase2`@' > "$stage/README.md"
+    chmod 644 "$stage/README.md"
+    install -m 644 docs/phase2-compatibility.md "$stage/docs/phase2-compatibility.md"
+else
+    install -m 644 docs/portable-preview.md "$stage/README.md"
+fi
 install -m 644 SKILL.md "$stage/SKILL.md"
 for module in golang.org/x/crypto golang.org/x/sys; do
     dir=$(go list -m -f '{{.Dir}}' "$module")
@@ -44,4 +65,4 @@ fi
 )
 mv -T --no-clobber -- "$stage" "$output"
 [[ ! -e "$stage" ]]
-printf 'Built portable preview: %s\n' "$output"
+printf 'Built portable %s: %s\n' "$channel" "$output"
