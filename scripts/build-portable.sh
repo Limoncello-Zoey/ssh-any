@@ -34,12 +34,10 @@ build_platform linux arm64 Linux-arm64 ''
 install -m 644 usb/resources/keys/README.txt "$stage/usb/resources/keys/README.txt"
 install -m 644 docs/portable-tests.md "$stage/docs/portable-tests.md"
 if [[ $channel == release ]]; then
-    {
-        printf '# SSH-Any Phase 2\n\n'
-        printf 'Start here, then read [platform and network compatibility](docs/phase2-compatibility.md).\n\n'
-        sed -n '/^1\. In the built package/,$p' docs/portable-preview.md
-    } | sed 's@`bash scripts/build-portable.sh` builds and checks@`bash scripts/build-portable.sh --release` builds and checks@; s@`dist/ssh-any-portable`@`dist/SSH-Any-Phase2`@' > "$stage/README.md"
+    # Keep the offline landing page independent of repository-only build and release notes.
+    sed -e '/^## 从源码构建/,$d' -e '/docs\/phase2-release\.md/d' README.md > "$stage/README.md"
     chmod 644 "$stage/README.md"
+    install -m 644 docs/quickstart.md "$stage/docs/quickstart.md"
     install -m 644 docs/phase2-compatibility.md "$stage/docs/phase2-compatibility.md"
 else
     install -m 644 docs/portable-preview.md "$stage/README.md"
