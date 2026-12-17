@@ -41,7 +41,7 @@ if [[ $channel == release ]]; then
         install -m 755 "media/portable/$file" "$stage/$file"
     done
     # Keep the offline landing page independent of repository-only build and release notes.
-    sed -e '/^## 从源码构建/,$d' -e '/docs\/phase2-release\.md/d' README.md > "$stage/README.md"
+    sed -e '/^## 从源码构建/,$d' -e 's/ · \[早期双盘交付记录\].*$//' README.md > "$stage/README.md"
     chmod 644 "$stage/README.md"
     install -m 644 docs/quickstart.md "$stage/docs/quickstart.md"
     install -m 644 docs/phase2-compatibility.md "$stage/docs/phase2-compatibility.md"

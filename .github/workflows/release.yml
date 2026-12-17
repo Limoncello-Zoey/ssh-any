@@ -1,0 +1,26 @@
+name: Portable release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - run: go test ./...
+      - run: bash scripts/package-release.sh
+      - name: Publish ZIP and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/SSH-Any.zip dist/SSH-Any.zip.sha256 \
+            --verify-tag --title "SSH-Any $TAG" \
+            --notes '下载 SSH-Any.zip 并解压。主控端双击 Setup.cmd 或运行 sh setup.sh（WSL 使用 Windows 网络时加 --windows）。只复制 usb 文件夹到 U 盘，被控端双击 Start.cmd 或运行 sh start.sh，核对指纹后授权。内含 Windows x64、Linux x64、Linux ARM64 主控与 SSH Host。'
