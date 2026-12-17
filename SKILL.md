@@ -5,10 +5,13 @@ description: Connect to a portable SSH-Any host the user has authorized, check o
 
 # SSH-Any
 
-Use `controller/sshany-connect-<platform>` from the built package (`.exe` on
-Windows). Use the controller native to the operating system and network path;
-in WSL, use the Windows binary for Windows-owned links. From a source checkout,
-build the package with `bash scripts/build-portable.sh` if it is not built yet.
+Resolve `controller/sshany-connect-*` **relative to this SKILL.md**, not the
+working directory. An installed skill contains exactly one controller: use
+that executable, including the Windows `.exe` when installed from WSL with
+`--windows`. Keep using that OS account and its key for all calls. When using
+the full kit select Windows-x64.exe, Linux-x64 or Linux-arm64 according to the
+operator's setup. For a Windows controller use `ssh.exe` for native terminals.
+If there is no controller, ask the operator to run Setup from the release.
 
 1. Run `status` first. If `Connected` is true for the intended device, reuse it
    and report the authenticated account, platform, and selected path. A request

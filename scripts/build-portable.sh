@@ -34,6 +34,12 @@ build_platform linux arm64 Linux-arm64 ''
 install -m 644 usb/resources/keys/README.txt "$stage/usb/resources/keys/README.txt"
 install -m 644 docs/portable-tests.md "$stage/docs/portable-tests.md"
 if [[ $channel == release ]]; then
+    for file in Setup.cmd usb/Start.cmd; do
+        sed 's/\r*$/\r/' "media/portable/$file" > "$stage/$file"
+    done
+    for file in setup.sh usb/start.sh; do
+        install -m 755 "media/portable/$file" "$stage/$file"
+    done
     # Keep the offline landing page independent of repository-only build and release notes.
     sed -e '/^## 从源码构建/,$d' -e '/docs\/phase2-release\.md/d' README.md > "$stage/README.md"
     chmod 644 "$stage/README.md"
