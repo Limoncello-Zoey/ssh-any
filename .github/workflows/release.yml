@@ -27,4 +27,4 @@ jobs:
         run: |
           gh release create "$TAG" dist/SSH-Any.zip dist/SSH-Any.zip.sha256 \
             --verify-tag --title "SSH-Any $TAG" \
-            --notes '下载 SSH-Any.zip 并解压。主控端双击 Setup.cmd 或运行 sh setup.sh（WSL 使用 Windows 网络时加 --windows）。只复制 usb 文件夹到 U 盘，被控端双击 Start.cmd 或运行 sh start.sh，核对指纹后授权。内含 Windows x64、Linux x64、Linux ARM64 主控与 SSH Host。'
+            --notes '将 SSH-Any.zip 的本地路径交给电脑上的 Agent，请它按包中 INSTALL.md 配置主控并安装 ssh-any Skill。只复制准备好的 usb 文件夹到 U 盘。Windows 双击 Start.cmd，Linux 运行 sh start.sh。Setup 仅准备密钥和 usb。'

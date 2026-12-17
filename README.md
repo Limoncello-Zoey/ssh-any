@@ -2,22 +2,21 @@
 
 **[下载 SSH-Any.zip](https://github.com/Limoncello-Zoey/ssh-any/releases/latest/download/SSH-Any.zip)** · [全部版本和校验值](https://github.com/Limoncello-Zoey/ssh-any/releases)
 
-一个包里有 Windows x64、Linux x64、Linux ARM64（含 64 位树莓派）的主控程序和 SSH Host。两台设备接入能互访的局域网，就能用 Codex 或 SSH 终端操作另一台电脑。无需编译或安装常驻 SSH 服务。
+一个包里有 Windows x64、Linux x64、Linux ARM64（含 64 位树莓派）的主控程序和 SSH Host。两台设备接入能互访的局域网，就能用本机 Agent 或 SSH 终端操作另一台电脑。无需编译或安装常驻 SSH 服务。
 
-1. **在主控电脑上解压**，按下表运行一次准备程序。它会生成或复用你的密钥，安装带主控程序的 `ssh-any` Skill，并将公钥放进 `usb`。记下 `Operator` 指纹。
-2. **只复制整个 `usb` 文件夹**到 U 盘。把盘插到被控机，打开 `usb`，按下表启动 Host。
-3. **在被控机确认授权**。核对账户和 `Operator` 指纹后输入 `yes`，主控即可按这个账户的权限执行任意命令。保持窗口打开。
-4. **回到主控电脑**，向 Codex 说：「用 $ssh-any 连接，Host key 是 SHA256:…，先告诉我连到了哪台设备。」换成被控机显示的完整 `Host key`。结束时在被控机按 Ctrl+C 或关闭 Host 窗口撤销访问。
+**把下载路径发给电脑上的 Agent，直接说：**
 
-| 在哪台设备上操作 | 主控端：在解压目录准备一次 | 被控端：每次从 U 盘的 `usb` 中启动 |
-| --- | --- | --- |
-| Windows x64 | 双击 `Setup.cmd` | 双击 `Start.cmd` |
-| Linux x64 / ARM64 | `sh setup.sh` | `sh start.sh` |
-| Codex 在 WSL，网络和密钥在 Windows | 在 Windows 盘的解压目录运行 `sh setup.sh --windows` | Windows 上双击 `Start.cmd` |
+> SSH-Any 发行包在 `D:\Downloads\SSH-Any.zip`。请解压并按包里的 INSTALL.md 配置主控、安装 ssh-any Skill，完成后告诉我要复制哪个目录和核对哪个指纹。
 
-同一个主控账户和配好的 U 盘，下次直接启动 Host，核对本次的新指纹即可。私钥始终留在主控电脑上。
+也可以给已解压的文件夹路径。Agent 会准备好密钥和 `usb`，私钥留在主控电脑。自己用终端的用户可双击 `Setup.cmd` 或运行 `sh setup.sh`，只准备密钥和 `usb`。
 
-[不用 Codex、升级与排障](docs/quickstart.md) · [Skill](SKILL.md) · [兼容性](docs/phase2-compatibility.md) · [验收矩阵](docs/portable-tests.md) · [早期双盘交付记录](docs/phase2-release.md)
+1. 把 Agent 指出的整个 **`usb` 文件夹**复制到 U 盘，插到被控机。
+2. 打开 `usb`，Windows 双击 `Start.cmd`，Linux 运行 `sh start.sh`。核对账户和 `Operator` 指纹，输入 `yes` 后主控可按该账户权限执行任意命令。
+3. 保持窗口打开，告诉 Agent：「用 ssh-any 连接，Host key 是 SHA256:…」。填入被控机显示的完整 `Host key`。结束时关闭 Host 窗口或按 Ctrl+C 撤销访问。
+
+下次用同一只盘直接从第 2 步开始。每次启动都会生成新的 `Host key`。
+
+[终端用法、升级与排障](docs/quickstart.md) · [Skill](SKILL.md) · [兼容性](docs/phase2-compatibility.md) · [验收矩阵](docs/portable-tests.md) · [早期双盘交付记录](docs/phase2-release.md)
 
 ## 从源码构建
 

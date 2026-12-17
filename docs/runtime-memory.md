@@ -2,6 +2,7 @@
 
 2026-12-14 一期已交付双实体 U 盘；热点双向、有线 IPv6 双向及实物拔插恢复、镜像回环已验收。按批准方案实现二期。[二期验收](portable-tests.md)：M1–M4 便携授权、通用终端、主控 Skill、双栈发现已实现。M5a–c 验证隔离双栈自动重连且不重放、[候选介质](phase2-media.md)离线构建与不可写 HOME、主控崩溃后清理；M5d 修复 Windows IPv6 入组，有线及热点接口分别取得广播和组播的本机副本。M5 实机已覆盖同盘跨设备、原生有线与电脑热点双向、改址和手机热点双向；三平台正式包已在 A、B 两盘交付，两期清单复验通过。
 
+- 2026-12-17：v2.0.2 改由用户把 ZIP 或目录路径交给 Agent，按 [INSTALL.md](../media/portable/INSTALL.md) 配置主控与安装 Skill。Setup 仅处理密钥和 usb，旧版自动安装与 --windows 已移除。Go 全测、ZIP 解压、Linux x64 模拟独立安装及移开原目录后 status、重复准备与拒绝授权通过。
 - 2026-12-17：[v2.0.1 正式发布](https://github.com/Limoncello-Zoey/ssh-any/releases/tag/v2.0.1)，源提交 0e83847，[Actions](https://github.com/Limoncello-Zoey/ssh-any/actions/runs/49997707902) 全通过。已从 README 的 latest/download 入口下载 39,990,245 字节 ZIP 和校验值，外层 SHA-256、包内清单及 Linux x64 安装与拒绝授权测试通过。v2.0.0 仅标签。
 - 2026-12-17：[一键使用指南](quickstart.md)和 `scripts/package-release.sh` 已就绪，干净 ZIP 解压校验、仅说明文件的密钥目录、文档入口及安装回归通过。版本标签触发 `.github/workflows/release.yml`，资产为 SSH-Any.zip 和 .sha256。
 - 2026-12-17：正式包新增 Setup.cmd / sh setup.sh（WSL 使用 --windows）与 usb/Start.cmd / sh start.sh。Go 全测、三平台构建、Windows 和 Linux x64 临时安装、WSL 复用 Windows 身份、仅复制 usb 后核对指纹与拒绝授权、Linux 重复安装和冲突保护通过。未改实体盘。

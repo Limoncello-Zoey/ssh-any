@@ -34,6 +34,7 @@ build_platform linux arm64 Linux-arm64 ''
 install -m 644 usb/resources/keys/README.txt "$stage/usb/resources/keys/README.txt"
 install -m 644 docs/portable-tests.md "$stage/docs/portable-tests.md"
 if [[ $channel == release ]]; then
+    install -m 644 media/portable/INSTALL.md "$stage/INSTALL.md"
     for file in Setup.cmd usb/Start.cmd; do
         sed 's/\r*$/\r/' "media/portable/$file" > "$stage/$file"
     done

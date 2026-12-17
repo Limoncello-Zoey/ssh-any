@@ -7,20 +7,22 @@ src="$work/Extracted kit"
 cp -r "$kit" "$src"
 mkdir "$work/user" "$work/other"
 setup() {
-    env HOME="$work/user" CODEX_HOME="$work/custom Codex" sh "$src/setup.sh"
+    env HOME="$work/user" sh "$src/setup.sh"
 }
 if sh "$src/usb/start.sh" </dev/null; then exit 1; fi
 setup > "$work/first"
 setup > "$work/repeat"
 cmp "$work/first" "$work/repeat"
 cp -r "$src/usb" "$work/USB copy"
-if env HOME="$work/other" CODEX_HOME="$work/other/codex" sh "$src/setup.sh"; then exit 1; fi
+if env HOME="$work/other" sh "$src/setup.sh"; then exit 1; fi
 cmp "$src/usb/resources/keys/operator.pub" "$work/USB copy/resources/keys/operator.pub"
-skill="$work/custom Codex/skills/ssh-any"
-cmp "$src/SKILL.md" "$skill/SKILL.md"
-echo 'local edit' >> "$skill/SKILL.md"
-if setup; then exit 1; fi
-grep -q 'local edit' "$skill/SKILL.md"
+test ! -e "$work/user/.codex"
+test -s "$src/INSTALL.md"
+# Simulate an agent installing only the two documented files at its own path.
+skill="$work/Agent Skills/ssh-any"
+mkdir -p "$skill/controller"
+cp "$src/SKILL.md" "$skill/"
+cp "$src/controller/sshany-connect-Linux-x64" "$skill/controller/"
 mv "$src" "$work/moved"
 env HOME="$work/user" "$skill/controller/sshany-connect-Linux-x64" status | grep -q '"Connected":false'
 printf 'no\n' | sh "$work/USB copy/start.sh" > "$work/host"

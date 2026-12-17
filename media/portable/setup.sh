@@ -6,11 +6,11 @@ case $(uname -m) in
   aarch64|arm64) platform=Linux-arm64 ;;
   *) echo 'Supported Linux architectures: x86_64 and aarch64' >&2; exit 1 ;;
 esac
-case ${1-} in
-  --windows) set -- -wsl-windows ;;
-  '') set -- ;;
-  *) echo 'Usage: sh setup.sh [--windows]' >&2; exit 2 ;;
-esac
+if [ "$#" -ne 0 ]; then
+  echo 'Usage: sh setup.sh (for Windows keys use Setup.cmd on Windows)' >&2
+  exit 2
+fi
 init=./init-keys/init-$platform
 [ -x "$init" ] || chmod u+x "$init"
-exec "$init" -install-skill "$@"
+"$init"
+echo 'Ready. Copy the usb folder to your USB drive.'

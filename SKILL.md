@@ -5,13 +5,11 @@ description: Connect to a portable SSH-Any host the user has authorized, check o
 
 # SSH-Any
 
-Resolve `controller/sshany-connect-*` **relative to this SKILL.md**, not the
-working directory. An installed skill contains exactly one controller: use
-that executable, including the Windows `.exe` when installed from WSL with
-`--windows`. Keep using that OS account and its key for all calls. When using
-the full kit select Windows-x64.exe, Linux-x64 or Linux-arm64 according to the
-operator's setup. For a Windows controller use `ssh.exe` for native terminals.
-If there is no controller, ask the operator to run Setup from the release.
+Resolve `controller/sshany-connect-*` relative to this SKILL.md. Use the one
+installed executable, even if it is a Windows `.exe` called from WSL. Use
+`ssh.exe` for a Windows controller's terminal. Keep the same OS identity for
+all calls. If running from a full release or the controller is missing, use
+INSTALL.md in the release to identify the matching controller and initializer.
 
 1. Run `status` first. If `Connected` is true for the intended device, reuse it
    and report the authenticated account, platform, and selected path. A request

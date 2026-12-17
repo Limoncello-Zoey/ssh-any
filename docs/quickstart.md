@@ -2,17 +2,15 @@
 
 ## 第一次：在主控电脑上准备
 
-从 [Releases](https://github.com/Limoncello-Zoey/ssh-any/releases) 下载 **SSH-Any.zip**（不要选 Source code）。完整解压，在能看到 `usb` 和 `Setup.cmd` 的目录里操作。只选下面一行：
+从 [Releases](https://github.com/Limoncello-Zoey/ssh-any/releases) 下载 **SSH-Any.zip**，将下面的示例路径换成 ZIP 或已解压目录的实际路径，发给本机 Agent：
 
-| 主控环境 | 操作 |
-| --- | --- |
-| Windows x64 | 双击 `Setup.cmd` |
-| Linux x64 或 ARM64 | 打开终端运行 `sh setup.sh` |
-| Windows 管网络，Codex 在 WSL | 解压到 Windows 盘，在 WSL 进入这个目录运行 `sh setup.sh --windows`。它使用 Windows 身份，把 Skill 和 Windows 主控装到 WSL。 |
+> SSH-Any 在 `D:\Downloads\SSH-Any.zip`。请按发行包中的 INSTALL.md 配置主控、安装 ssh-any Skill 并自检。告诉我 Operator 指纹和要复制的 usb 文件夹路径。
 
-出现 `Ready` 后记下 `Operator:` 指纹，将整个 **`usb`** 文件夹复制到 U 盘。私钥在主控用户目录的 `.ssh-any` 中，U 盘只带公钥。重复准备沿用原密钥。另一台电脑要做主控时，请为它重新解压一份干净的包并单独准备。
+Agent 会按运行环境选择主控程序，生成或复用本机密钥，将公钥放入 `usb`，并按自身约定安装 Skill。私钥保存在对应主控账户的 `.ssh-any` 中。若你在 WSL 使用 Windows 的网络和身份，可以在消息里说明。
 
-**只用终端，不装 Skill：** 在解压目录里直接运行对应的初始化器，Windows 用 `.\init-keys\init-Windows-x64.exe`，Linux 用 `./init-keys/init-Linux-x64` 或 `./init-keys/init-Linux-arm64`。看到 `Operator:` 后，同样只复制 `usb`。旧版实体盘没有一键脚本，可使用上面的方法或下载新版。
+**只用终端：** 解压后在 Windows 双击 `Setup.cmd`，在 Linux 运行 `sh setup.sh`。这两个入口只准备密钥和 `usb`，不安装 Skill。记下 `Operator:` 指纹。
+
+准备完成后，只把整个 `usb` 文件夹复制到 U 盘。
 
 ## 每次接入：在被控机启动
 
@@ -20,13 +18,13 @@
 
 核对 `Account:` 和 `Operator:`，不符就退出。**输入 `yes` 后，主控能以这个账户执行任意命令。** 保持窗口打开，将 `Host key:` 后完整的 `SHA256:…` 通过可信方式告诉主控。它和 `Operator:` 是两个不同的指纹。
 
-## 回到主控：让 Codex 连接
+## 回到主控：让 Agent 连接
 
 在安装 Skill 的环境新开会话，替换下面的指纹：
 
-> 用 $ssh-any 连接，Host key 是 SHA256:… 。只告诉我账户、系统和网络路径，先不要执行远程任务。
+> 用 ssh-any 连接，Host key 是 SHA256:… 。只告诉我账户、系统和网络路径，先不要执行远程任务。
 
-确认设备正确后再交代任务。Skill 目录包含主控程序，移动解压目录后仍可使用。如果未找到 Skill，检查准备程序打印的安装目录是否属于运行 Codex 的用户，重启 Codex 后重试。
+确认设备正确后再交代任务。若未找到 Skill，让 Agent 检查它的安装位置和加载状态。
 
 ## 或者自己使用终端
 
@@ -95,7 +93,7 @@ Windows 远程命令使用 `cmd.exe` 语法。结束时执行 `"$c" disconnect` 
 
 ## 升级与卸载
 
-安装位置为主控账户的 `.codex/skills/ssh-any`，设置了 `CODEX_HOME` 则使用其下的 `skills/ssh-any`。升级前断开旧会话，若已有不同版本，先将原 `ssh-any` 目录移到 `skills` 外备份，再在新解压目录运行准备程序，重新复制 `usb`。卸载只需移走该 Skill 目录；这不会删除 `.ssh-any` 下的私钥。遇到 `refusing to replace existing public key` 时请重新解压，避免覆盖别人的公钥。
+升级时把新版发行包路径告诉 Agent，让它保留原账户身份并更新 Skill 及配套主控。旧版 v2.0.1 的 Setup 曾自动安装 Skill，升级时请让 Agent 先检查已有安装。卸载时只移走对应 Skill 目录，密钥单独保留。若遇到 `refusing to replace existing public key`，请使用干净的解压目录。
 
 ## 常见问题
 
